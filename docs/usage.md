@@ -178,7 +178,9 @@ try {
 For CommonJS use `const PuddySql = require('puddysql')` and put asynchronous
 work inside an async function. The default export is a static namespace.
 Constructing it throws. Use exact public subpaths such as
-`import Instance from 'puddysql/Instance'`. Avoid deep imports into dist.
+`import Instance from 'puddysql/Instance'`. Each public subpath also accepts
+the `.js` suffix. For example, `puddysql/Instance.js` resolves to the same module.
+Avoid deep imports into dist.
 
 ## Connection ownership and diagnostics
 

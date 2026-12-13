@@ -29,7 +29,10 @@ the call from the public entry point to the relevant module in `src/`.
    Run `node test/index.mjs --regressions-only` for a focused pass.
 3. Run `npm run build` then `npm test` to include the built SQLite example
    and CommonJS and Babel checks. SQLite results alone do not verify PostgreSQL.
-4. For public changes, update the matching guide in `docs/`, check entry points
+4. Edit `build/exports.json` to change public imports. Run `npm run sync-exports`
+   to regenerate `package.json` including the `.js` aliases. The build runs this
+   automatically. Use `npm run check:sync-exports` to verify without writing.
+5. For public changes, update the matching guide in `docs/`, check entry points
    in `package.json` and Rollup, and review generated declarations. The build
    combines `docs/usage.md` with the export map in `dist/AGENTS.md`.
    Inspect `npm pack --dry-run` for the guides and all exported files.

@@ -448,6 +448,10 @@ async function records(t) {
   return { db, table };
 }
 
+test('the .js alias resolves to the same ESM entry as the original subpath', () => {
+  assert.equal(import.meta.resolve('puddysql/Instance.js'), import.meta.resolve('puddysql/Instance'));
+});
+
 test('each engine works without installing the other driver', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'puddysql-peers-'));
   t.after(() => rm(root, { recursive: true, force: true }));

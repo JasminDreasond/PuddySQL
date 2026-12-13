@@ -26,7 +26,11 @@ const plugins = [resolve({ preferBuiltins: true }), json(), commonjs(), preserve
 
 export default [
   {
-    input: Object.values(pkg.exports).map(({ import: file }) => file.replace('./dist/', './src/')),
+    input: [
+      ...new Set(
+        Object.values(pkg.exports).map(({ import: file }) => file.replace('./dist/', './src/')),
+      ),
+    ],
     external: ['@sqlite.org/sqlite-wasm'],
     output: {
       dir: 'dist/browser',

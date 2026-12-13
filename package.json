@@ -13,11 +13,23 @@
       "require": "./dist/index.cjs",
       "import": "./dist/index.mjs"
     },
+    "./Engine.js": {
+      "types": "./dist/PuddySqlEngine.d.mts",
+      "browser": "./dist/browser/PuddySqlEngine.mjs",
+      "require": "./dist/PuddySqlEngine.cjs",
+      "import": "./dist/PuddySqlEngine.mjs"
+    },
     "./Engine": {
       "types": "./dist/PuddySqlEngine.d.mts",
       "browser": "./dist/browser/PuddySqlEngine.mjs",
       "require": "./dist/PuddySqlEngine.cjs",
       "import": "./dist/PuddySqlEngine.mjs"
+    },
+    "./Events.js": {
+      "types": "./dist/PuddySqlEvents.d.mts",
+      "browser": "./dist/browser/PuddySqlEvents.mjs",
+      "require": "./dist/PuddySqlEvents.cjs",
+      "import": "./dist/PuddySqlEvents.mjs"
     },
     "./Events": {
       "types": "./dist/PuddySqlEvents.d.mts",
@@ -25,11 +37,23 @@
       "require": "./dist/PuddySqlEvents.cjs",
       "import": "./dist/PuddySqlEvents.mjs"
     },
+    "./Instance.js": {
+      "types": "./dist/PuddySqlInstance.d.mts",
+      "browser": "./dist/browser/PuddySqlInstance.mjs",
+      "require": "./dist/PuddySqlInstance.cjs",
+      "import": "./dist/PuddySqlInstance.mjs"
+    },
     "./Instance": {
       "types": "./dist/PuddySqlInstance.d.mts",
       "browser": "./dist/browser/PuddySqlInstance.mjs",
       "require": "./dist/PuddySqlInstance.cjs",
       "import": "./dist/PuddySqlInstance.mjs"
+    },
+    "./Migrator.js": {
+      "types": "./dist/PuddySqlMigrator.d.mts",
+      "browser": "./dist/browser/PuddySqlMigrator.mjs",
+      "require": "./dist/PuddySqlMigrator.cjs",
+      "import": "./dist/PuddySqlMigrator.mjs"
     },
     "./Migrator": {
       "types": "./dist/PuddySqlMigrator.d.mts",
@@ -37,11 +61,23 @@
       "require": "./dist/PuddySqlMigrator.cjs",
       "import": "./dist/PuddySqlMigrator.mjs"
     },
+    "./Query.js": {
+      "types": "./dist/PuddySqlQuery.d.mts",
+      "browser": "./dist/browser/PuddySqlQuery.mjs",
+      "require": "./dist/PuddySqlQuery.cjs",
+      "import": "./dist/PuddySqlQuery.mjs"
+    },
     "./Query": {
       "types": "./dist/PuddySqlQuery.d.mts",
       "browser": "./dist/browser/PuddySqlQuery.mjs",
       "require": "./dist/PuddySqlQuery.cjs",
       "import": "./dist/PuddySqlQuery.mjs"
+    },
+    "./Tags.js": {
+      "types": "./dist/PuddySqlTags.d.mts",
+      "browser": "./dist/browser/PuddySqlTags.mjs",
+      "require": "./dist/PuddySqlTags.cjs",
+      "import": "./dist/PuddySqlTags.mjs"
     },
     "./Tags": {
       "types": "./dist/PuddySqlTags.d.mts",
@@ -49,17 +85,35 @@
       "require": "./dist/PuddySqlTags.cjs",
       "import": "./dist/PuddySqlTags.mjs"
     },
+    "./Modules.js": {
+      "types": "./dist/Modules.d.mts",
+      "browser": "./dist/browser/Modules.mjs",
+      "require": "./dist/Modules.cjs",
+      "import": "./dist/Modules.mjs"
+    },
     "./Modules": {
       "types": "./dist/Modules.d.mts",
       "browser": "./dist/browser/Modules.mjs",
       "require": "./dist/Modules.cjs",
       "import": "./dist/Modules.mjs"
     },
+    "./Worker.js": {
+      "types": "./dist/PuddySqlWorker.d.mts",
+      "browser": "./dist/browser/PuddySqlWorker.mjs",
+      "require": "./dist/PuddySqlWorker.cjs",
+      "import": "./dist/PuddySqlWorker.mjs"
+    },
     "./Worker": {
       "types": "./dist/PuddySqlWorker.d.mts",
       "browser": "./dist/browser/PuddySqlWorker.mjs",
       "require": "./dist/PuddySqlWorker.cjs",
       "import": "./dist/PuddySqlWorker.mjs"
+    },
+    "./Utils.js": {
+      "types": "./dist/Utils.d.mts",
+      "browser": "./dist/browser/Utils.mjs",
+      "require": "./dist/Utils.cjs",
+      "import": "./dist/Utils.mjs"
     },
     "./Utils": {
       "types": "./dist/Utils.d.mts",
@@ -113,7 +167,9 @@
     "structured-query"
   ],
   "scripts": {
-    "test": "npm run test:types && npm run test:mjs && npm run test:cjs && npm run test:js",
+    "sync-exports": "tiny-sync-exports",
+    "check:sync-exports": "tiny-sync-exports --check",
+    "test": "npm run check:sync-exports && npm run test:types && npm run test:mjs && npm run test:cjs && npm run test:js",
     "test:js": "node -r @babel/register test/index.js",
     "test:mjs": "node test/index.mjs",
     "test:cjs": "node test/index.cjs",
@@ -123,7 +179,7 @@
     "prettier:rollup.config": "prettier --write ./rollup.config.mjs",
     "prettier:webpack.config": "prettier --write ./webpack.config.mjs",
     "auto-build": "npm run build",
-    "build": "npm run build:essentials && tsc -p tsconfig.json && rollup -c && webpack --mode production && node scripts/build-agent-guide.mjs",
+    "build": "npm run sync-exports && npm run build:essentials && tsc -p tsconfig.json && rollup -c && webpack --mode production && node scripts/build-agent-guide.mjs",
     "build:essentials": "npx tiny-essentials-fork --out-dir=src/tiny-modules basics/objChecker/isJsonObject",
     "build-clean": "npm run clean && npm run build",
     "build-dist": "npm run build",

@@ -1,0 +1,62 @@
+{
+  ".": {
+    "types": "./dist/index.d.mts",
+    "browser": "./dist/browser/index.mjs",
+    "require": "./dist/index.cjs",
+    "import": "./dist/index.mjs"
+  },
+  "./Engine": {
+    "types": "./dist/PuddySqlEngine.d.mts",
+    "browser": "./dist/browser/PuddySqlEngine.mjs",
+    "require": "./dist/PuddySqlEngine.cjs",
+    "import": "./dist/PuddySqlEngine.mjs"
+  },
+  "./Events": {
+    "types": "./dist/PuddySqlEvents.d.mts",
+    "browser": "./dist/browser/PuddySqlEvents.mjs",
+    "require": "./dist/PuddySqlEvents.cjs",
+    "import": "./dist/PuddySqlEvents.mjs"
+  },
+  "./Instance": {
+    "types": "./dist/PuddySqlInstance.d.mts",
+    "browser": "./dist/browser/PuddySqlInstance.mjs",
+    "require": "./dist/PuddySqlInstance.cjs",
+    "import": "./dist/PuddySqlInstance.mjs"
+  },
+  "./Migrator": {
+    "types": "./dist/PuddySqlMigrator.d.mts",
+    "browser": "./dist/browser/PuddySqlMigrator.mjs",
+    "require": "./dist/PuddySqlMigrator.cjs",
+    "import": "./dist/PuddySqlMigrator.mjs"
+  },
+  "./Query": {
+    "types": "./dist/PuddySqlQuery.d.mts",
+    "browser": "./dist/browser/PuddySqlQuery.mjs",
+    "require": "./dist/PuddySqlQuery.cjs",
+    "import": "./dist/PuddySqlQuery.mjs"
+  },
+  "./Tags": {
+    "types": "./dist/PuddySqlTags.d.mts",
+    "browser": "./dist/browser/PuddySqlTags.mjs",
+    "require": "./dist/PuddySqlTags.cjs",
+    "import": "./dist/PuddySqlTags.mjs"
+  },
+  "./Modules": {
+    "types": "./dist/Modules.d.mts",
+    "browser": "./dist/browser/Modules.mjs",
+    "require": "./dist/Modules.cjs",
+    "import": "./dist/Modules.mjs"
+  },
+  "./Worker": {
+    "types": "./dist/PuddySqlWorker.d.mts",
+    "browser": "./dist/browser/PuddySqlWorker.mjs",
+    "require": "./dist/PuddySqlWorker.cjs",
+    "import": "./dist/PuddySqlWorker.mjs"
+  },
+  "./Utils": {
+    "types": "./dist/Utils.d.mts",
+    "browser": "./dist/browser/Utils.mjs",
+    "require": "./dist/Utils.cjs",
+    "import": "./dist/Utils.mjs"
+  }
+}
