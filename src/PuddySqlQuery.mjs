@@ -742,11 +742,45 @@ class PuddySqlQuery {
     );
   };
 
-  /** @param {string} value */
+  /**
+   * @param {string} rawEngine
+   * @returns {'postgres' | 'mysql' | 'sqlite' | 'unknown'}
+   */
+  #normalizeEngine(rawEngine) {
+    const normalized = rawEngine.trim().toLowerCase();
+    if (['postgre', 'postgres', 'postgresql', 'pg'].includes(normalized)) return 'postgres';
+    if (['mysql', 'mariadb'].includes(normalized)) return 'mysql';
+    if (['sqlite', 'sqlite3'].includes(normalized)) return 'sqlite';
+    return 'unknown';
+  }
+
+  /**
+   * Encode a string value for a generated boost expression.
+   * @param {string} value
+   * @returns {string}
+   */
   #escapeLiteral(value) {
     if (typeof value !== 'string') throw new TypeError('Expected a string boost value');
-    if (this.#db.getSqlEngine() === 'postgre') return postgres.require().escapeLiteral(value);
-    return `'${value.replaceAll("'", "''")}'`;
+    if (value.includes('\u0000')) throw new RangeError('Literal value cannot contain null bytes');
+    // UTF-8 encoders silently replace unpaired surrogates with U+FFFD.
+    if (/[\uD800-\uDFFF]/u.test(value))
+      throw new RangeError('Literal value must contain well-formed Unicode');
+
+    const engine = this.#normalizeEngine(this.#db.getSqlEngine());
+    switch (engine) {
+      case 'postgres':
+        return postgres.require().escapeLiteral(value);
+      case 'sqlite':
+        return `'${value.replaceAll("'", "''")}'`;
+      case 'mysql': {
+        // Hex avoids relying on the connection's backslash escape mode.
+        const bytes = new TextEncoder().encode(value);
+        const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+        return `CONVERT(X'${hex}' USING utf8mb4)`;
+      }
+      default:
+        throw new Error('Unsupported SQL engine for literal escaping');
+    }
   }
 
   /**
@@ -764,13 +798,13 @@ class PuddySqlQuery {
    *   - `boost`: object describing a weighted relevance score using CASE statements
    *     - Must include `alias` (string) and `value` (array of boost rules)
    *     - Each boost rule supports:
-   *       - `columns` (string|string[]): target columns to apply the condition on (optional)
+   *       - `columns` (string[]): target columns to apply the condition on (optional)
    *       - `value` (string|array): value(s) to compare, or a raw SQL condition if `columns` is omitted
    *       - `operator` (string): SQL comparison operator (default: 'LIKE', supports 'IN', '=', etc.)
    *       - `weight` (number): numeric weight applied when condition matches (default: 1)
    *     - If `columns` is omitted, the `value` is treated as a raw SQL condition inserted directly into the CASE.
    *
-   * Escaping of all values is handled by `pg.escapeLiteral()` for SQL safety (PostgreSQL).
+   * Only boost values with columns are escaped. Raw conditions, columns and aliases must be trusted SQL.
    *
    * @param {SelectQuery<Config>} [input = '*'] - Select clause definition.
    * @returns {string} - A valid SQL SELECT clause string.
@@ -864,16 +898,14 @@ class PuddySqlQuery {
         const { columns, operator = '', value, weight = 1, array = false } = boost;
         if (typeof operator !== 'string')
           throw new TypeError(`operator requires an string value. Got: ${typeof operator}`);
-        const opValue = operator.toUpperCase();
+        const opValue = operator.toUpperCase() || 'LIKE';
         if (typeof weight !== 'number' || Number.isNaN(weight))
           throw new TypeError(`Boost 'weight' must be a valid number. Got: ${weight}`);
-        if (['LIKE', 'ILIKE', ''].indexOf(opValue) < 0)
-          throw new TypeError(
-            `Invalid operator '${opValue}'. Only 'LIKE', 'ILIKE', or empty string '' are allowed.`,
-          );
+        if (!['LIKE', 'ILIKE', 'IN', '=', '!=', '>', '<'].includes(opValue))
+          throw new TypeError(`Invalid boost operator '${opValue}'.`);
 
         // No columns mode
-        if (!columns) {
+        if (!('columns' in boost)) {
           if (typeof value !== 'string')
             throw new TypeError(
               `Boost with no columns must provide a raw SQL string condition. Got: ${typeof value}`,
@@ -885,10 +917,12 @@ class PuddySqlQuery {
         }
 
         // Check columns
-        if (!Array.isArray(columns) || columns.some((col) => typeof col !== 'string'))
-          throw new TypeError(
-            `Boost 'columns' must be a string or array of strings. Got: ${columns}`,
-          );
+        if (
+          !Array.isArray(columns) ||
+          !columns.length ||
+          columns.some((col) => typeof col !== 'string' || !col.trim())
+        )
+          throw new TypeError("Boost 'columns' must be a non-empty array of column expressions.");
 
         // JSON/ARRAY Mode
         if (array === true) {
@@ -945,7 +979,7 @@ class PuddySqlQuery {
         const safeVal = this.#escapeLiteral(
           ['LIKE', 'ILIKE'].includes(opValue) ? `%${value}%` : value,
         );
-        const conditions = columns.map((col) => `${col} ${operator} ${safeVal}`);
+        const conditions = columns.map((col) => `${col} ${opValue} ${safeVal}`);
         cases.push(`WHEN ${conditions.join(' OR ')} THEN ${weight}`);
       }
 

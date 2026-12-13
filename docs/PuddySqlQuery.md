@@ -380,12 +380,19 @@ Generates a SQL SELECT clause from flexible input formats, supporting aliases, c
   - `boost`: weighted relevance using CASE, with rules for columns, operators, values, and weights
 
 #### Boost rules support:
-- `columns` (optional): single string or array of strings (target columns)
+- `columns` (optional) must be a non-empty array of trusted column expressions.
 - `value`: string or array (value(s) to compare) or raw SQL condition if `columns` omitted
 - `operator`: SQL operator (default `'LIKE'`, supports `'IN'`, `'='`, etc.)
 - `weight`: numeric weight applied on match (default `1`)
 
-> All values are escaped using `pg.escapeLiteral()` for PostgreSQL safety.
+With `columns` present, PuddySQL escapes each string value for the selected
+dialect, including list elements. Null bytes and unpaired UTF-16 surrogates
+are rejected. The default `LIKE` comparison treats `%` and `_` as wildcards.
+Use `=` for an exact comparison.
+
+Omitting `columns` inserts `value` as raw SQL. Only use application-controlled
+SQL in this form and for column expressions and aliases. Passing an explicit
+`null` or `undefined` as `columns` raises an error.
 
 #### Throws:
 - `TypeError` for invalid input types

@@ -861,3 +861,75 @@ test('SQLite WASM supports table operations, numbered parameters and teardown', 
   assert.equal(raw.isOpen(), false);
   assert.equal(await db.isDbOpen(), false);
 });
+
+function boostExpression(table, rule) {
+  return table.selectGenerator({ boost: { alias: 'score', value: [rule] } });
+}
+
+for (const init of ['initSqlite3', 'initSqliteWasm']) {
+  test(`${init} preserves boost literals in comparisons and lists`, async (t) => {
+    const db = new Source.Instance();
+    await db[init]();
+    t.after(() => db.destroy());
+    const table = await db.initTable({ name: 'records', id: 'id' }, [
+      ['id', 'INTEGER', 'PRIMARY KEY'],
+      ['title', 'TEXT'],
+    ]);
+    const text = "O'Brien\\'s $9 — 🍮";
+    for (const rule of [
+      { operator: '=', value: text },
+      { value: text },
+      { operator: 'IN', value: ['other', text] },
+      { array: true, value: [text] },
+    ]) {
+      const expression = boostExpression(table, { columns: ['title'], ...rule });
+      const sql = `SELECT ${expression} FROM (SELECT $1 AS title)`;
+      for (const [value, score] of [
+        [text, 1],
+        ['different', 0],
+      ]) {
+        assert.deepEqual(await db.get(sql, [rule.array ? JSON.stringify([value]) : value]), {
+          score,
+        });
+      }
+    }
+  });
+}
+
+test('boost literals use the selected dialect and reject malformed inputs', () => {
+  const { table } = postgresQuery();
+  const text = "O'Brien\\🍮";
+  const rule = { columns: ['title'], operator: '=', value: text };
+  assert.equal(
+    boostExpression(table, rule),
+    `CASE WHEN title = ${Source.pg.escapeLiteral(text)} THEN 1 ELSE 0 END AS score`,
+  );
+  for (const value of ['a\0b', 'a\ud800', '\udfff']) {
+    assert.throws(() => boostExpression(table, { ...rule, value }), RangeError);
+    assert.throws(
+      () => boostExpression(table, { ...rule, operator: 'IN', value: [value] }),
+      RangeError,
+    );
+  }
+  for (const columns of [null, undefined, false, '', [], [' ']]) {
+    assert.throws(() => boostExpression(table, { ...rule, columns }), TypeError);
+  }
+  assert.match(boostExpression(table, { value: 'id > 0' }), /WHEN id > 0 THEN/);
+  for (const engine of ['mysql', 'mariadb', 'unknown']) {
+    const db = new Source.Instance();
+    db.setSqlEngine(engine);
+    const query = new Source.Query({
+      db,
+      settings: { name: 'records', id: 'id' },
+      columns: [['id', 'INTEGER']],
+    });
+    if (engine === 'unknown')
+      assert.throws(() => boostExpression(query, rule), /Unsupported SQL engine/);
+    else
+      assert.ok(
+        boostExpression(query, rule).includes(
+          `CONVERT(X'${Buffer.from(text).toString('hex')}' USING utf8mb4)`,
+        ),
+      );
+  }
+});
