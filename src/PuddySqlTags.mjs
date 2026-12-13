@@ -453,6 +453,15 @@ class PuddySqlTags {
      * @throws {Error} If SQLite mode is active and `tagsTable` is not defined.
      */
     const createQuery = (not, param, useLike = false) => {
+      if (group.itemIdColumn !== undefined) {
+        const outerId = group.outerIdColumn ?? 'id';
+        for (const name of [tagsTable, tagsColumn, group.itemIdColumn, outerId]) {
+          if (typeof name !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(name))
+            throw new TypeError('Expected a simple SQL identifier for the tag mapping');
+        }
+        const match = useLike ? `LIKE ${param} ESCAPE '\\'` : `= ${param}`;
+        return `${not ? 'NOT ' : ''}EXISTS (SELECT 1 FROM ${tagsTable} m WHERE m.${group.itemIdColumn} = t.${outerId} AND m.${tagsColumn} ${match})`;
+      }
       // Sqlite3
       if (!this.#isPgMode) {
         let result;
@@ -535,6 +544,7 @@ class PuddySqlTags {
    * @returns {string} SQL WHERE clause string
    */
   _parseWhereFlat(group = {}, pCache = { index: 1, values: [] }) {
+    if (group?.itemIdColumn !== undefined) return this._parseWhere(group, pCache);
     if (!isJsonObject(pCache))
       throw new TypeError(`Expected pCache to be a valid object, but got ${typeof pCache}`);
     if (!isJsonObject(group))

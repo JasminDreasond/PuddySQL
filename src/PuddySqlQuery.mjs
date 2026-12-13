@@ -78,6 +78,8 @@ import { isJsonObject } from './tiny-modules/basics/objChecker.mjs';
  * @typedef {Object} TagCriteria - Tag group definition to build the clause from.
  * @property {ColumnNames<C> | string} [column] - SQL column name for tag data (defaults to `this.getColumnName()`).
  * @property {string} [tableName] - Optional table name used (defaults to `this.defaultTableName`).
+ * @property {string} [itemIdColumn] - Match one tag per row by this item key in tableName.
+ * @property {string} [outerIdColumn] - Key on the outer table (defaults to its configured ID).
  * @property {boolean} [allowWildcards] - Whether wildcards are allowed in matching.
  * @property {Array<string|string[]>} [include] - Tag values or grouped OR conditions to include.
  */
@@ -1228,6 +1230,23 @@ class PuddySqlQuery {
   }
 
   /**
+   * @param {TagCriteria<Config>} group
+   * @param {Pcache} cache
+   * @param {boolean} flat
+   */
+  #tagClause(group, cache, flat) {
+    if (group.itemIdColumn !== undefined) {
+      return new PuddySqlTags(group.column)._parseWhere({
+        ...group,
+        tableName: group.tableName ?? this.#settings.name,
+        outerIdColumn: group.outerIdColumn ?? this.#settings.id,
+      }, cache);
+    }
+    const tag = this.getTagEditor(group.column ?? '');
+    return flat ? tag._parseWhereFlat(group, cache) : tag._parseWhere(group, cache);
+  }
+
+  /**
    * Returns a shallow copy of all column-to-tag-editor mappings.
    *
    * @returns {Record<string, PuddySqlTags>} All tag editor instances mapped by column name.
@@ -2291,10 +2310,7 @@ class PuddySqlQuery {
         if (typeof group.column !== 'undefined' && typeof group.column !== 'string')
           throw new TypeError(`'group.column' must be a string if defined`);
 
-        const tag = this.getTagEditor(group.column);
-        const clause = !isFlatTags
-          ? tag._parseWhere(group, pCache)
-          : tag._parseWhereFlat(group, pCache);
+        const clause = this.#tagClause(group, pCache, isFlatTags);
         if (!clause) return;
 
         const op = i > 0 ? tagCriteriaOps[i - 1] || 'AND' : null;
@@ -2305,10 +2321,7 @@ class PuddySqlQuery {
       if (typeof tagCriteria.column !== 'undefined' && typeof tagCriteria.column !== 'string')
         throw new TypeError(`'tagCriteria.column' must be a string if defined`);
 
-      const tag = this.getTagEditor(tagCriteria.column);
-      const clause = !isFlatTags
-        ? tag._parseWhere(tagCriteria, pCache)
-        : tag._parseWhereFlat(tagCriteria, pCache);
+      const clause = this.#tagClause(tagCriteria, pCache, isFlatTags);
       if (clause) whereParts.push(clause);
     }
 
@@ -2507,10 +2520,7 @@ class PuddySqlQuery {
         if (!isJsonObject(group) || typeof group.column !== 'string')
           throw new TypeError(`Each item in 'tagsQ' must be a valid object`);
 
-        const tag = this.getTagEditor(group.column);
-        const clause = !isFlatTags
-          ? tag._parseWhere(group, pCache)
-          : tag._parseWhereFlat(group, pCache);
+        const clause = this.#tagClause(group, pCache, isFlatTags);
         if (!clause) return;
 
         const op = i > 0 ? operators[i - 1] || 'AND' : null;
@@ -2518,10 +2528,7 @@ class PuddySqlQuery {
         whereParts.push(clause);
       });
     } else if (isJsonObject(tagCriteria) && typeof tagCriteria.column === 'string') {
-      const tag = this.getTagEditor(tagCriteria.column);
-      const clause = !isFlatTags
-        ? tag._parseWhere(tagCriteria, pCache)
-        : tag._parseWhereFlat(tagCriteria, pCache);
+      const clause = this.#tagClause(tagCriteria, pCache, isFlatTags);
       if (clause) whereParts.push(clause);
     }
 

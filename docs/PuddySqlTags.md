@@ -372,6 +372,42 @@ Which is then parsed as:
 
 ---
 
+## Matching tags by item ID
+
+For one list per item, define `tagList` as a `TAGS` column and use the existing editor.
+
+```js
+const tagsQ = items.getTagEditor('tagList').parseString('red AND !blue');
+const rows = await items.search({ tagsQ });
+```
+
+For one row per association, use a table such as `item_tags(id INTEGER, tag TEXT)`.
+The same ID can appear many times. Set `itemIdColumn` to search all rows for that ID.
+
+```js
+const tagsQ = {
+  ...new PuddySql.Tags('tag').parseString('red AND (blue OR green) AND !hidden'),
+  tableName: 'item_tags',
+  itemIdColumn: 'id',
+};
+const rows = await items.search({ tagsQ });
+const first = await items.find({ tagCriteria: tagsQ, perPage: 10 });
+```
+
+Each tag uses a separate existence check. Duplicate associations leave the item
+count unchanged. A negative tag excludes the entire item if any association matches.
+The outer key defaults to the configured item ID. Override it with `outerIdColumn`.
+Use simple SQL identifiers. An index on `(id, tag)` helps these lookups.
+
+Omit `tableName` when searching the mapping table itself. This returns every
+association row for qualifying IDs. To get one result per item, query the items
+table as above. For standalone `_parseWhere` calls, supply `tableName` or use
+`setTableName`, alias the outer table as `t`, and specify `outerIdColumn` if
+its key differs from `id`. Existing flat comparisons remain row-based when
+`itemIdColumn` is omitted.
+
+---
+
 ## 💖 Special Thanks
 
 Deep gratitude to the **Derpibooru** project for the inspiration, structure, and creativity  

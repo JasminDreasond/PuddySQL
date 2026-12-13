@@ -311,6 +311,53 @@ if (!process.argv.includes('--regressions-only')) {
     }),
   );
 
+  // Compare the same posts and filter with both tag layouts.
+  const posts = [
+    { id: 'a1', tagList: ['cute', 'funny', 'safe'] },
+    { id: 'a2', tagList: ['cute', 'funny', 'sad'] },
+    { id: 'a3', tagList: ['cute', 'safe'] },
+  ];
+  const expression = 'cute AND funny AND !sad';
+
+  console.log('\n🏷️ One tag list per post');
+  const postLists = await db.initTable({ name: 'post_lists', id: 'id' }, [
+    ['id', 'TEXT', 'PRIMARY KEY'],
+    ['tagList', 'TAGS'],
+  ]);
+  for (const { id, tagList } of posts) await postLists.set(id, { tagList });
+  console.table(await postLists.getAll());
+
+  const listMatches = await postLists.search({
+    tagsQ: postLists.getTagEditor('tagList').parseString(expression),
+  });
+  console.log('Matching lists:', expression);
+  console.table(listMatches);
+  assert.deepEqual(listMatches.map((post) => post.id), ['a1']);
+
+  console.log('\n🏷️ One row per post and tag');
+  const postTags = await db.initTable({ name: 'post_tags', id: 'id', subId: 'tag' }, [
+    ['id', 'TEXT'],
+    ['tag', 'TEXT'],
+    ['PRIMARY KEY (id, tag)'],
+  ]);
+  for (const { id, tagList } of posts) {
+    for (const tag of tagList) await postTags.add({ id, tag });
+  }
+  console.table(await postTags.getAll());
+
+  // Search the posts once per ID, even when several tag rows match.
+  const mappedMatches = await tagTable.search({
+    select: ['id', 'title'],
+    tagsQ: {
+      ...new PuddySql.Tags('tag').parseString(expression),
+      tableName: 'post_tags',
+      itemIdColumn: 'id',
+    },
+  });
+  console.log('Matching posts:', expression);
+  console.table(mappedMatches);
+  assert.deepEqual(mappedMatches.map((post) => post.id), ['a1']);
+
   const tagManager = tagTable.getTagEditor('tags');
   tagManager.addSpecialQuery({
     title: 'rating',
@@ -637,4 +684,27 @@ test('placeholder scanning skips escaped quotes, block comments and dollar-quote
     query: sql.replace('$1', '?'),
     params: [4],
   });
+});
+
+test('tag mappings match whole items across rows in search and find', async (t) => {
+  const { db, table } = await records(t);
+  await db.run('CREATE TABLE item_tags (id INTEGER, tag TEXT)');
+  await db.run("INSERT INTO item_tags VALUES (1,'red'),(1,'blue'),(1,'red'),(2,'red')");
+  const tags = new Source.Tags('tag');
+  const tagsQ = {
+    ...tags.parseString('red AND (blue OR green)'),
+    tableName: 'item_tags',
+    itemIdColumn: 'id',
+  };
+  assert.deepEqual((await table.search({ tagsQ })).map(row => row.id), [1]);
+  const result = await table.find({ tagCriteria: [tagsQ], perPage: 1 });
+  assert.equal(result.total, 1);
+  const exclude = { ...tagsQ, include: ['red', '!bl*'], allowWildcards: true };
+  assert.deepEqual((await table.search({ tagsQ: [exclude] })).map(row => row.id), [2]);
+  assert.deepEqual((await table.search({ tagsQ: { column: 'tags', include: ['blue'] } })).map(row => row.id), [2]);
+  tags.setIsPgMode(true);
+  const cache = { index: 2, values: [42] };
+  assert.match(tags._parseWhereFlat(exclude, cache), /= \$2.*NOT EXISTS.*LIKE \$3/);
+  assert.deepEqual(cache.values, [42, 'red', 'bl%']);
+  assert.throws(() => tags._parseWhere({ ...tagsQ, tableName: 'invalid name' }), /identifier/);
 });
