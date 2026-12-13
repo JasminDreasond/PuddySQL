@@ -4,7 +4,7 @@ import { basename } from 'node:path';
 const { name, version, exports: entries } = JSON.parse(await readFile('package.json', 'utf8'));
 const usage = await readFile('docs/usage.md', 'utf8');
 const lines = [
-  usage.trimEnd(),
+  usage.trimEnd().replaceAll('](./', '](../docs/'),
   '',
   `## Public imports for ${name} ${version}`,
   '',

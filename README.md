@@ -43,9 +43,15 @@ npm install puddysql
 
 ### Navigation for coding agents
 
-- **Using the package** — [integration example](./docs/usage.md). In an installed
+- **Using the package** — [integration guide](./docs/usage.md). In an installed
   package, open `node_modules/puddysql/dist/AGENTS.md` for a versioned map of
-  public imports, type declarations and runtime files.
+  public imports, type declarations and runtime files. Agents may skip
+  dependencies during instruction discovery. To direct them to the installed
+  guide, add this line to your application's own `AGENTS.md`:
+
+  > Before changing PuddySQL integration code, read `dist/AGENTS.md` in the
+  > installed `puddysql` package for this workspace.
+
 - **Maintaining the repository** — open `AGENTS.md` at the checkout root for
   the source map and test workflow. Run `npm ci` and `npm run build` to generate
   local helpers, declarations, bundles and the package guide.
