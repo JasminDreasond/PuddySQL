@@ -18,7 +18,7 @@
 
 # 🍮 PuddySQL
 
-**PuddySQL** is a modular and extensible SQL toolkit for Node.js — designed to make dynamic queries, filters, pagination, and tag-based searches easy, safe, and powerful.
+**PuddySQL** is a modular and extensible SQL toolkit for Node.js and browsers — designed to make dynamic queries, filters, pagination, and tag-based searches easy, safe, and powerful.
 
 Built with composability in mind, each part of PuddySQL focuses on one job while integrating smoothly with the others. Whether you're working with SQLite or PostgreSQL, this package helps you build robust, readable, and scalable query logic.
 
@@ -27,7 +27,10 @@ Built with composability in mind, each part of PuddySQL focuses on one job while
 ## 📦 Installation
 
 ```bash
-# SQLite
+# SQLite WASM (browser or Node.js 22+)
+npm install puddysql @sqlite.org/sqlite-wasm
+
+# Native SQLite (Node.js)
 npm install puddysql sqlite@5 sqlite3@5
 
 # PostgreSQL
@@ -87,12 +90,43 @@ For API reference, check each module’s own documentation:
 
 ---
 
+## Browser tests
+
+From a checkout with dependencies installed (`npm ci`), run `npm run dev`
+and open [the local test page](http://127.0.0.1:4173/). Set `PORT` to change
+the port. Restart the command after source changes to rebuild the browser modules.
+
+The in-memory suite starts fresh on every reload. The SQL console uses a separate
+SQLite WASM database backed by localStorage. Use **Insert note** to load a
+parameterized example, edit the JSON array and click **Execute**. Choose
+**Read notes** and **Execute** to inspect the rows. Use `all` for multiple rows,
+`get` for one row and `run` for changes. **Log to DevTools** enables SQL logging.
+
+**Save & reload** writes a unique token to `lab_refresh`, reloads the page and
+checks the stored row against the token kept in sessionStorage. The console
+also reads `lab_notes` on startup. Commit pending transactions before reloading.
+Keep one tab open and use the same browser profile, host and port. Clearing
+site data removes this database. Use only small, disposable test data.
+
+For automated Chromium tests, run the following commands.
+
+```sh
+npx playwright install chromium
+npm run test:browser
+```
+
+To use an existing Chromium installation, set `CHROMIUM_PATH` to its executable
+instead of downloading a browser. The test command builds the package, starts
+a temporary loopback server, and exits with a nonzero status on failure.
+The Node.js suite remains available separately through `npm test`.
+
 ## 🧪 Requirements
 
-* Node.js 18+ recommended
+* Node.js 18+ recommended for native drivers
 * Works with:
 
-  * ✅ SQLite3
+  * ✅ [SQLite WASM](./docs/usage.md#sqlite-wasm-in-the-browser) in browsers and Node.js 22+
+  * ✅ Native SQLite3
   * ✅ PostgreSQL (via `pg` adapter)
 
 ---

@@ -10,12 +10,12 @@ const lines = [
   '',
   'File links are relative to this guide inside dist/.',
   '',
-  '| Import | Types | ESM | CommonJS |',
-  '| --- | --- | --- | --- |',
+  '| Import | Types | Node ESM | CommonJS | Browser ESM |',
+  '| --- | --- | --- | --- | --- |',
 ];
 
 for (const [key, entry] of Object.entries(entries)) {
-  const files = [entry.types, entry.import, entry.require];
+  const files = [entry.types, entry.import, entry.require, entry.browser];
   await Promise.all(files.map((file) => access(file)));
   const links = files.map((file) => `[${basename(file)}](${file.slice('./dist/'.length)})`);
   lines.push(`| \`${name}${key.slice(1)}\` | ${links.join(' | ')} |`);

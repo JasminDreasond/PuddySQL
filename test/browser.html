@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>PuddySQL · Browser tests</title>
+    <!-- imports -->
+    <style>
+      body {
+        margin: 0;
+        background: #f6f5ef;
+        color: #252321;
+        font:
+          16px/1.5 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 1140px;
+        margin: 4vh auto;
+        padding: 0 20px;
+      }
+      small {
+        color: #84471b;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+      }
+      h1 {
+        margin: 0.25em 0;
+        letter-spacing: -0.04em;
+      }
+      header,
+      li {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+      }
+      button {
+        background: #292622;
+        border: 0;
+        border-radius: 8px;
+        color: white;
+        padding: 12px 18px;
+        cursor: pointer;
+        font-weight: bold;
+      }
+      ul {
+        list-style: none;
+        background: white;
+        padding: 0 20px;
+        border-radius: 12px;
+      }
+      li {
+        flex-wrap: wrap;
+        padding: 16px 0;
+      }
+      li + li {
+        border-top: 1px solid #eeeae3;
+      }
+      strong,
+      #suite[data-result='pass'] p {
+        color: #176046;
+      }
+      pre,
+      .fail,
+      #suite[data-result='fail'] p {
+        color: #ac2828;
+      }
+      pre {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        width: 100%;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr);
+        gap: 22px;
+        align-items: start;
+      }
+      section {
+        background: white;
+        padding: 22px;
+        border: 1px solid #e2dfd6;
+        border-radius: 14px;
+        min-width: 0;
+      }
+      section + section {
+        margin-top: 18px;
+      }
+      ul {
+        padding: 0;
+        font-size: 14px;
+      }
+      h2 {
+        margin: 0;
+        font-size: 20px;
+      }
+      p {
+        font-size: 14px;
+        color: #615d55;
+      }
+      .tools {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        align-items: center;
+        margin: 12px 0;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: wait;
+      }
+      button.secondary {
+        color: #463b30;
+        background: #eeeae3;
+      }
+      button:hover {
+        filter: brightness(1.15);
+      }
+      fieldset {
+        border: 0;
+        padding: 0;
+        margin: 0;
+        min-width: 0;
+      }
+      textarea,
+      input,
+      select {
+        padding: 10px;
+        border: 1px solid #cdc8bd;
+        border-radius: 7px;
+        background: white;
+        font: 14px monospace;
+      }
+      label {
+        font-size: 14px;
+        font-weight: 600;
+      }
+      textarea,
+      #params {
+        width: 100%;
+        margin: 6px 0 12px;
+      }
+      textarea {
+        background: #232b2d;
+        color: #f6faf8;
+        line-height: 1.6;
+        resize: vertical;
+        padding: 16px;
+      }
+      #results {
+        overflow: auto;
+        max-height: 340px;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        font: 14px monospace;
+      }
+      td,
+      th {
+        padding: 9px;
+        text-align: left;
+        border-bottom: 1px solid #eeeae3;
+        white-space: pre;
+      }
+      th {
+        background: #f6f5ef;
+        position: sticky;
+        top: 0;
+      }
+      #verification {
+        overflow-wrap: anywhere;
+      }
+      [data-state='pass'] {
+        color: #176046;
+        font-weight: 600;
+      }
+      [data-state='fail'] {
+        color: #ac2828;
+      }
+      @media (max-width: 800px) {
+        .grid {
+          grid-template-columns: 1fr;
+        }
+        main {
+          padding: 0 12px;
+        }
+        section {
+          padding: 16px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <small>PUDDYSQL / SQLITE WASM</small>
+      <h1>Browser lab</h1>
+      <div class="grid">
+        <div>
+          <section>
+            <header>
+              <h2>Persistent database</h2>
+              <small>LOCAL STORAGE</small>
+            </header>
+            <p>
+              Save a unique row, reload this page and read it back from SQLite. Use one tab at a
+              time.
+            </p>
+            <button id="verify" disabled>Save &amp; reload</button>
+            <p id="verification" role="status">Opening database…</p>
+          </section>
+          <section>
+            <header>
+              <h2>SQL console</h2>
+              <small id="storage"></small>
+            </header>
+            <fieldset disabled id="editor">
+              <div class="tools">
+                <button class="secondary" id="schema">Show schema</button>
+                <button class="secondary" id="sample">Insert note</button>
+                <button class="secondary" id="notes">Read notes</button>
+              </div>
+              <label for="sql">SQL statement</label>
+              <textarea id="sql" rows="5" spellcheck="false">
+SELECT * FROM lab_notes ORDER BY id DESC</textarea>
+              <label for="params">Parameters · JSON array</label>
+              <input id="params" value="[]" spellcheck="false" />
+              <div class="tools">
+                <select id="method" aria-label="PuddySQL method">
+                  <option>all</option>
+                  <option>get</option>
+                  <option>run</option>
+                </select>
+                <button id="execute">Execute</button>
+                <label><input type="checkbox" id="debug" /> Log to DevTools</label>
+              </div>
+            </fieldset>
+            <p>Ctrl / ⌘ + Enter to execute. Changes persist on this origin.</p>
+            <p role="status" id="summary"></p>
+            <div id="results"></div>
+          </section>
+        </div>
+        <section id="suite">
+          <header>
+            <h2>In-memory tests</h2>
+            <button class="secondary" onclick="location.reload()">Run again</button>
+          </header>
+          <p role="status">Running…</p>
+          <ul></ul>
+        </section>
+      </div>
+    </main>
+    <script type="module">
+      let PuddySql, raw;
+      const cases = [
+        [
+          'Browser exports and driver isolation',
+          async () => {
+            PuddySql = (await import('puddysql')).default;
+            equal(PuddySql.Instance === (await import('puddysql/Instance')).default, true);
+            equal(PuddySql.pg, undefined);
+            equal(PuddySql.sqlite3, undefined);
+          },
+        ],
+        [
+          'Open an in-memory database',
+          async (db) => {
+            await db.initSqliteWasm();
+            raw = db.getDb();
+            equal(db.getSqlEngine(), 'sqlite3');
+            equal(await db.isDbOpen(), true);
+          },
+        ],
+        [
+          'Repeated and reordered parameters',
+          async (db) => {
+            equal(await db.all('SELECT $2 AS a, $1 AS b, $2 AS c', ['Olá', 2]), [
+              { a: 2, b: 'Olá', c: 2 },
+            ]);
+            equal(await db.get('SELECT 1 WHERE 0'), null);
+          },
+        ],
+        [
+          'Insert, update and delete',
+          async (db) => {
+            await db.run('CREATE TABLE notes (body TEXT)', []);
+            const result = await db.run('INSERT INTO notes VALUES ($1)', ["It's ready"]);
+            equal(result.lastID, 1);
+            equal((await db.run('UPDATE notes SET body = $1', ['done'])).changes, 1);
+            equal(await db.get('SELECT body FROM notes'), { body: 'done' });
+            equal((await db.run('DELETE FROM notes', [])).changes, 1);
+          },
+        ],
+        [
+          'Table API, tags and pagination',
+          async (db) => {
+            const users = await db.initTable({ name: 'users', id: 'id', order: 'id ASC' }, [
+              ['id', 'INTEGER', 'PRIMARY KEY'],
+              ['name', 'TEXT', 'NOT NULL'],
+              ['tags', 'TAGS'],
+            ]);
+            await users.set(1, { name: 'Ada', tags: ['author'] });
+            await users.set(2, { name: 'Lin', tags: ['reader'] });
+            equal((await users.get(1)).name, 'Ada');
+            const page = await users.search({
+              tagsQ: { column: 'tags', include: ['author'] },
+              perPage: 1,
+              page: 1,
+            });
+            equal(page.totalItems, 1);
+            equal(page.items[0].id, 1);
+          },
+        ],
+        [
+          'Recovery after invalid SQL',
+          async (db) => {
+            const rejected = await db.get('SELECT * FROM missing').then(
+              () => false,
+              () => true,
+            );
+            equal(rejected, true);
+            equal(await db.isDbOpen(), true);
+          },
+        ],
+        [
+          'Close the database',
+          async (db) => {
+            await db.destroy();
+            equal(raw.isOpen(), false);
+            equal(await db.isDbOpen(), false);
+          },
+        ],
+      ];
+
+      function equal(actual, expected) {
+        if (JSON.stringify(actual) !== JSON.stringify(expected))
+          throw new Error(
+            `Expected ${JSON.stringify(expected)}, received ${JSON.stringify(actual)}`,
+          );
+      }
+
+      let db,
+        passed = 0;
+      for (const [name, run] of cases) {
+        const item = document.createElement('li');
+        const status = document.createElement('strong');
+        item.append(name, status);
+        document.querySelector('ul').append(item);
+        try {
+          await run(db);
+          db ??= new PuddySql.Instance();
+          status.textContent = 'PASS';
+          passed++;
+        } catch (error) {
+          status.textContent = 'FAIL';
+          status.className = 'fail';
+          const details = document.createElement('pre');
+          details.textContent = error.stack || String(error);
+          item.append(details);
+          if (!raw) break;
+        }
+      }
+      document.querySelector('#suite p').textContent = `${passed} of ${cases.length} passed`;
+      document.querySelector('#suite').dataset.result = passed === cases.length ? 'pass' : 'fail';
+    </script>
+    <script type="module" src="/console.mjs"></script>
+  </body>
+</html>

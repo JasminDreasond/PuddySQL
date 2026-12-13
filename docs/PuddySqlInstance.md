@@ -5,7 +5,7 @@ Extends [`PuddySqlEngine`](./PuddySqlEngine.md) to provide high-level SQL operat
 ---
 
 Install [the selected engine’s optional peers](./usage.md#install-only-the-selected-engine)
-before initializing a connection. SQLite needs `sqlite` and `sqlite3`.
+before initializing a connection. Native SQLite needs `sqlite` and `sqlite3`.
 PostgreSQL needs `pg`. The other engine may be absent.
 
 ## 🧠 Constructor
@@ -161,6 +161,13 @@ Returns the internal database connection instance.
 Checks if the database connection is open by running a test query (`SELECT 1`).
 
 ---
+
+### `initSqliteWasm(): Promise<void>` and `setSqliteWasm(db): void`
+
+Install `@sqlite.org/sqlite-wasm` for [browser or Node.js use](./usage.md#sqlite-wasm-in-the-browser).
+Initialize an in-memory database with `await instance.initSqliteWasm()` or
+adopt an open OO1 database with `instance.setSqliteWasm(db)`. Both use the
+SQLite dialect and close the database on `destroy()`.
 
 ### 🐿️ `initSqlite3(filePath?: string = ':memory:'): Promise<void>`
 

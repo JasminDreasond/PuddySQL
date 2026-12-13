@@ -1,4 +1,4 @@
-# Integrating PuddySQL in a Node.js application
+# Integrating PuddySQL in Node.js and browsers
 
 Read this guide when adding or changing application code that uses `puddysql`.
 Check the project's package manager, installed version, module format, database
@@ -15,9 +15,10 @@ versions and the project's lockfile. For npm choose the matching command.
 
 | Use | Install |
 | --- | --- |
-| SQLite | `npm install puddysql sqlite@5 sqlite3@5` |
+| SQLite WASM (browser or Node.js 22+) | `npm install puddysql @sqlite.org/sqlite-wasm` |
+| Native SQLite | `npm install puddysql sqlite@5 sqlite3@5` |
 | PostgreSQL | `npm install puddysql pg@8` |
-| Both engines | `npm install puddysql pg@8 sqlite@5 sqlite3@5` |
+| Both Node.js drivers | `npm install puddysql pg@8 sqlite@5 sqlite3@5` |
 | Helpers only, e.g. Tags | `npm install puddysql` |
 
 Check the installed package's peerDependencies for exact ranges. For example,
@@ -27,11 +28,41 @@ provides the promise wrapper. The sqlite3 package supplies the native driver.
 The pg client version is independent of the PostgreSQL server version.
 Keep credentials and database access on the server.
 
-If a driver fails to load, its root and Modules exports are undefined.
+If a native driver fails to load, its root and Modules exports are undefined.
 Initialization of that engine reports the install command. Inspect the
 error's cause for a missing dependency or a native binary mismatch. Check
 `npm ls puddysql pg sqlite sqlite3` for duplicate versions when passing an
 external pool or database handle. Instance checks driver class identity.
+
+## SQLite WASM in the browser
+
+Use an ESM bundler that honors the `browser` export condition and serves
+the driver's `sqlite3.wasm` asset. The browser build excludes Node.js drivers.
+For an unbundled example, run `npm run dev` from a repository checkout
+with development dependencies installed. Open http://127.0.0.1:4173/ to run
+the browser suite. The local server generates an import map from the package
+exports and serves the WASM file with the `application/wasm` MIME type.
+
+```js
+import PuddySql from 'puddysql';
+
+const db = new PuddySql.Instance();
+await db.initSqliteWasm();
+try {
+  await db.run('CREATE TABLE notes (body TEXT)', []);
+  await db.run('INSERT INTO notes VALUES ($1)', ['Hello']);
+  console.log(await db.all('SELECT body FROM notes'));
+} finally {
+  await db.destroy();
+}
+```
+
+The driver loads on demand. The in-memory database disappears on close or
+page reload. To control storage, open an OO1 database with the driver and
+pass it to `db.setSqliteWasm(connection)` instead of calling `initSqliteWasm()`.
+`getDb()` returns that connection and `destroy()` closes it. Both SQLite
+drivers report `sqlite3` from `getSqlEngine()`. WASM executes synchronously
+inside the promise API. Run heavy queries in a worker to keep the UI responsive.
 
 ## Working SQLite integration
 
@@ -80,7 +111,7 @@ Constructing it throws. Use exact public subpaths such as
   once before serving requests. For a service, close after pending work drains
   at shutdown. For a job, use the example's finally block. Create a fresh
   Instance to reconnect. Engine selection is permanent.
-- SQLite defaults to `:memory:` and loses data on close. For persistence call
+- Native SQLite defaults to `:memory:` and loses data on close. For persistence call
   `await db.initSqlite3(filePath)` with a stable path in a writable directory.
 - PostgreSQL accepts pg Pool options. After validating the application's
   environment, use `await db.initPostgre({ connectionString: process.env.DATABASE_URL })`.

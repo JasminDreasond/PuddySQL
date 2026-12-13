@@ -25,9 +25,29 @@ const inputFiles = getAllInputFiles();
 const plugins = [resolve({ preferBuiltins: true }), json(), commonjs(), preserveDirectories()];
 
 export default [
+  {
+    input: Object.values(pkg.exports).map(({ import: file }) => file.replace('./dist/', './src/')),
+    external: ['@sqlite.org/sqlite-wasm'],
+    output: {
+      dir: 'dist/browser',
+      format: 'es',
+      entryFileNames: '[name].mjs',
+      chunkFileNames: '[name].mjs',
+    },
+    plugins: [
+      {
+        name: 'browser-drivers',
+        resolveId(id) {
+          if (id === './Drivers.mjs') return path.resolve('src/BrowserDrivers.mjs');
+        },
+      },
+      resolve({ browser: true, preferBuiltins: false }),
+      commonjs(),
+    ],
+  },
   // CJS
   {
-    external: [...Object.keys(pkg.dependencies || {})],
+    external: [...Object.keys(pkg.dependencies || {}), '@sqlite.org/sqlite-wasm'],
     input: inputFiles,
     output: {
       dir: 'dist',

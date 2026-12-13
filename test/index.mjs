@@ -833,3 +833,31 @@ test('tag lookup joins image and tag IDs without changing tag names', async (t) 
     { id: 4 },
   ]);
 });
+
+test('SQLite WASM supports table operations, numbered parameters and teardown', async (t) => {
+  const db = new Source.Instance();
+  await db.initSqliteWasm();
+  const raw = db.getDb();
+  t.after(() => raw.isOpen() && db.destroy());
+  assert.equal(db.getSqlEngine(), 'sqlite3');
+  assert.ok(await db.isDbOpen());
+  await assert.rejects(db.initSqliteWasm(), /already/);
+  const users = await db.initTable({ name: 'users', id: 'id', order: 'id ASC' }, [
+    ['id', 'INTEGER', 'PRIMARY KEY'],
+    ['name', 'TEXT', 'NOT NULL'],
+  ]);
+  await users.set(1, { name: 'Ada' });
+  assert.equal((await users.get(1)).name, 'Ada');
+  assert.deepEqual(await db.run('INSERT INTO users(name) VALUES ($1)', ['Bob']), {
+    changes: 1,
+    lastID: 2,
+  });
+  assert.deepEqual(await db.all('SELECT $2 AS a, $1 AS b, $2 AS c', [1, 2]), [
+    { a: 2, b: 1, c: 2 },
+  ]);
+  assert.equal(await db.get('SELECT * FROM users WHERE id = 3'), null);
+  await assert.rejects(db.get('SELECT * FROM missing'), /no such table/);
+  await db.destroy();
+  assert.equal(raw.isOpen(), false);
+  assert.equal(await db.isDbOpen(), false);
+});

@@ -7,6 +7,7 @@ import PuddySqlEvents from './PuddySqlEvents.mjs';
 import PuddySqlMigrator from './PuddySqlMigrator.mjs';
 
 /** @typedef {import('pg').Pool} PgPool */
+/** @typedef {import('./SqliteTypes.mjs').WasmDb} WasmDb */
 /** @typedef {import('./SqliteTypes.mjs').SqliteDb} SqliteDb */
 
 /**
@@ -341,7 +342,7 @@ class PuddySqlInstance extends PuddySqlEngine {
    * This gives direct access to the internal database connection (PostgreSQL `Pool` or SQLite3 `Database`),
    * which can be useful for advanced queries or database-specific operations not covered by this wrapper.
    *
-   * @returns {SqliteDb|PgPool} The internal database instance, or `null` if not initialized.
+   * @returns {SqliteDb|PgPool|WasmDb} The internal database instance, or `null` if not initialized.
    */
   getDb() {
     if (!this.#db) throw new Error('Database instance is not initialized');
@@ -406,9 +407,52 @@ class PuddySqlInstance extends PuddySqlEngine {
   setSqlite3(db) {
     const { Database } = sqlite.require();
     if (!(db instanceof Database)) throw new Error('Invalid type for db. Expected a Sqlite3.');
+    this.#configureSqlite(db, db);
+  }
+
+  /** Open an in-memory SQLite database using the optional WASM driver. */
+  async initSqliteWasm() {
+    if (!this.isSqlEngineEmpty())
+      throw new Error('SQL has already been initialized in this instance!');
+    const { default: init } = await import('@sqlite.org/sqlite-wasm');
+    const sqlite3 = await init();
+    if (!this.isSqlEngineEmpty())
+      throw new Error('SQL has already been initialized in this instance!');
+    this.setSqliteWasm(new sqlite3.oo1.DB(':memory:'));
+  }
+
+  /**
+   * Adopt an open SQLite WASM OO1 database. destroy() closes it.
+   * @param {WasmDb} db
+   */
+  setSqliteWasm(db) {
+    if (!db?.isOpen?.() || typeof db.selectObjects !== 'function')
+      throw new TypeError('Expected an open SQLite WASM database.');
+    this.#configureSqlite(db, {
+      async all(sql, params) {
+        return db
+          .selectObjects(sql, params?.length ? params : undefined)
+          .map((row) => ({ ...row }));
+      },
+      async get(sql, params) {
+        const row = db.selectObject(sql, params?.length ? params : undefined);
+        return row && { ...row };
+      },
+      async run(sql, params) {
+        db.exec({ sql, bind: params?.length ? params : undefined });
+        return { changes: db.changes(), lastID: db.selectValue('SELECT last_insert_rowid()') };
+      },
+    });
+  }
+
+  /**
+   * @param {SqliteDb|WasmDb} connection
+   * @param {{all: (sql: string, params: any[]) => Promise<any[]>, get: (sql: string, params: any[]) => Promise<any>, run: (sql: string, params: any[]) => Promise<any>}} db
+   */
+  #configureSqlite(connection, db) {
     if (this.isSqlEngineEmpty()) {
       this.setSqlEngine('sqlite3');
-      this.#db = db;
+      this.#db = connection;
 
       /**
        * Checks if the given error is a connection error.
@@ -723,7 +767,10 @@ class PuddySqlInstance extends PuddySqlEngine {
 
     const sqlEngine = this.getSqlEngine();
     if (sqlEngine === 'postgre') await this.#db.end().catch(console.error);
-    if (sqlEngine === 'sqlite3') await this.#db.close().catch(console.error);
+    if (sqlEngine === 'sqlite3')
+      await Promise.resolve()
+        .then(() => this.#db.close())
+        .catch(console.error);
   }
 }
 
