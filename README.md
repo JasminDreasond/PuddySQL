@@ -49,20 +49,13 @@ for version selection, sqlite3 6.x driver selection and mixed deployments.
 * 📃 Smart pagination with automatic counters
 * 🧪 Strong input validation and type safety
 
-### Navigation for coding agents
+### Build 📦
 
-- **Using the package** — [integration guide](./docs/usage.md). In an installed
-  package, open `node_modules/puddysql/dist/AGENTS.md` for a versioned map of
-  public imports, type declarations and runtime files. Agents may skip
-  dependencies during instruction discovery. To direct them to the installed
-  guide, add this line to your application's own `AGENTS.md`:
-
-  > Before changing PuddySQL integration code, read `dist/AGENTS.md` in the
-  > installed `puddysql` package for this workspace.
-
-- **Maintaining the repository** — open `AGENTS.md` at the checkout root for
-  the source map and test workflow. Run `npm ci` and `npm run build` to generate
-  local helpers, declarations, bundles and the package guide.
+To get started, please install the project dependencies. It is **mandatory** to run the build command afterward to ensure the module works correctly:
+```bash
+npm install
+npm run build:essentials
+```
 
 ---
 
