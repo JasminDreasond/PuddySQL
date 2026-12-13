@@ -6,6 +6,10 @@
 
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { cp, mkdir, mkdtemp, rm, symlink } from 'node:fs/promises';
+import { pathToFileURL } from 'node:url';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import Source from '../src/index.mjs';
 import stringify from 'safe-stable-stringify';
 import ColorSafeStringify from 'tiny-essentials/libs/color/ColorSafeStringify';
@@ -339,7 +343,10 @@ if (!process.argv.includes('--regressions-only')) {
   });
   console.log('Matching lists:', expression);
   console.table(listMatches);
-  assert.deepEqual(listMatches.map((post) => post.id), ['a1']);
+  assert.deepEqual(
+    listMatches.map((post) => post.id),
+    ['a1'],
+  );
 
   console.log('\n🏷️ One row per post and tag');
   const postTags = await db.initTable({ name: 'post_tags', id: 'id', subId: 'tag' }, [
@@ -363,7 +370,10 @@ if (!process.argv.includes('--regressions-only')) {
   });
   console.log('Matching posts:', expression);
   console.table(mappedMatches);
-  assert.deepEqual(mappedMatches.map((post) => post.id), ['a1']);
+  assert.deepEqual(
+    mappedMatches.map((post) => post.id),
+    ['a1'],
+  );
 
   console.log('\n🏷️ Philomena: images → image_taggings → tags');
   const images = await philomenaExample(db);
@@ -437,6 +447,53 @@ async function records(t) {
   await db.run(`INSERT INTO records VALUES (1, 'Alpha', '["red"]'), (2, 'Beta', '["blue"]')`);
   return { db, table };
 }
+
+test('each engine works without installing the other driver', async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'puddysql-peers-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  for (const drivers of [[], ['pg'], ['sqlite', 'sqlite3']]) {
+    const dir = join(root, drivers[0] ?? 'none');
+    await mkdir(join(dir, 'node_modules'), { recursive: true });
+    await cp(new URL('../src/', import.meta.url), join(dir, 'src'), { recursive: true });
+    for (const name of ['lodash', ...drivers]) {
+      await symlink(
+        new URL(`../node_modules/${name}/`, import.meta.url),
+        join(dir, 'node_modules', name),
+        'junction',
+      );
+    }
+    const { default: Sql } = await import(pathToFileURL(join(dir, 'src/index.mjs')).href);
+    const db = new Sql.Instance();
+    if (drivers.includes('pg')) {
+      db.setPostgre(new Sql.pg.Pool());
+      await db.destroy();
+    } else {
+      assert.equal(Sql.pg, undefined);
+      await assert.rejects(db.initPostgre({}), /npm install pg/);
+    }
+    const local = new Sql.Instance();
+    if (drivers.includes('sqlite3')) {
+      await local.initSqlite3();
+      try {
+        const table = await local.initTable({ name: 'books', id: 'id' }, [
+          ['id', 'INTEGER', 'PRIMARY KEY'],
+          ['title', 'TEXT'],
+        ]);
+        await table.add({ title: "Ada's book" });
+        const boost = {
+          alias: 'score',
+          value: [{ columns: ['title'], operator: 'LIKE', value: "Ada's" }],
+        };
+        assert.equal((await table.search({ select: { boost } }))[0].score, 1);
+      } finally {
+        await local.destroy();
+      }
+    } else {
+      assert.equal(Sql.sqlite3, undefined);
+      await assert.rejects(local.initSqlite3(), /npm install sqlite sqlite3/);
+    }
+  }
+});
 
 test('hasTable returns false for an unregistered name', async (t) => {
   assert.equal((await sqlite(t)).hasTable('missing'), false);
@@ -722,12 +779,21 @@ test('tag mappings match whole items across rows in search and find', async (t) 
     tableName: 'item_tags',
     itemIdColumn: 'id',
   };
-  assert.deepEqual((await table.search({ tagsQ })).map(row => row.id), [1]);
+  assert.deepEqual(
+    (await table.search({ tagsQ })).map((row) => row.id),
+    [1],
+  );
   const result = await table.find({ tagCriteria: [tagsQ], perPage: 1 });
   assert.equal(result.total, 1);
   const exclude = { ...tagsQ, include: ['red', '!bl*'], allowWildcards: true };
-  assert.deepEqual((await table.search({ tagsQ: [exclude] })).map(row => row.id), [2]);
-  assert.deepEqual((await table.search({ tagsQ: { column: 'tags', include: ['blue'] } })).map(row => row.id), [2]);
+  assert.deepEqual(
+    (await table.search({ tagsQ: [exclude] })).map((row) => row.id),
+    [2],
+  );
+  assert.deepEqual(
+    (await table.search({ tagsQ: { column: 'tags', include: ['blue'] } })).map((row) => row.id),
+    [2],
+  );
   tags.setIsPgMode(true);
   const cache = { index: 2, values: [42] };
   assert.match(tags._parseWhereFlat(exclude, cache), /= \$2.*NOT EXISTS.*LIKE \$3/);
@@ -741,7 +807,9 @@ async function philomenaExample(db) {
     ['id', 'INTEGER', 'PRIMARY KEY'],
   ]);
   await db.run('CREATE TABLE tags (id INTEGER PRIMARY KEY, name TEXT UNIQUE)');
-  await db.run('CREATE TABLE image_taggings (image_id BIGINT, tag_id BIGINT, PRIMARY KEY (image_id, tag_id))');
+  await db.run(
+    'CREATE TABLE image_taggings (image_id BIGINT, tag_id BIGINT, PRIMARY KEY (image_id, tag_id))',
+  );
   await db.run('INSERT INTO images VALUES (1), (2), (3), (4)');
   await db.run(`INSERT INTO tags VALUES
     (10, 'safe'), (11, 'tiny_cat'), (12, 'spoiler'), (14, 'tiny cat')`);
@@ -761,5 +829,7 @@ test('tag lookup joins image and tag IDs without changing tag names', async (t) 
   });
   assert.equal(result.item.id, 2);
   assert.equal(result.total, 1);
-  assert.deepEqual(await images.search({ tagsQ: { ...imageTagMapping, include: ['!safe'] } }), [{ id: 4 }]);
+  assert.deepEqual(await images.search({ tagsQ: { ...imageTagMapping, include: ['!safe'] } }), [
+    { id: 4 },
+  ]);
 });

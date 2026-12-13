@@ -27,10 +27,18 @@ Built with composability in mind, each part of PuddySQL focuses on one job while
 ## 📦 Installation
 
 ```bash
-npm install puddysql
+# SQLite
+npm install puddysql sqlite@5 sqlite3@5
+
+# PostgreSQL
+npm install puddysql pg@8
 ```
 
 ---
+
+Database drivers are optional peers. When upgrading, explicitly install the
+drivers your app uses. See the [installation guide](./docs/usage.md#install-only-the-selected-engine)
+for version selection, sqlite3 6.x driver selection and mixed deployments.
 
 ## 🧱 Main Features
 

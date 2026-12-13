@@ -1,15 +1,13 @@
-import { open, Database } from 'sqlite';
-
 import { isJsonObject } from './tiny-modules/basics/objChecker.mjs';
 import { sqlitePlaceholders, validatePostgresParams } from './Utils.mjs';
-import { pg, sqlite3 } from './Modules.mjs';
+import { postgres, nativeSqlite, sqlite } from './Drivers.mjs';
 import PuddySqlEngine from './PuddySqlEngine.mjs';
 import PuddySqlQuery from './PuddySqlQuery.mjs';
 import PuddySqlEvents from './PuddySqlEvents.mjs';
 import PuddySqlMigrator from './PuddySqlMigrator.mjs';
 
 /** @typedef {import('pg').Pool} PgPool */
-/** @typedef {import('sqlite').Database} SqliteDb */
+/** @typedef {import('./SqliteTypes.mjs').SqliteDb} SqliteDb */
 
 /**
  * @typedef {import('./PuddySqlQuery.mjs').SqlTableConfig} SqlTableConfig
@@ -382,6 +380,8 @@ class PuddySqlInstance extends PuddySqlEngine {
    */
   async initSqlite3(filePath = ':memory:') {
     if (this.isSqlEngineEmpty()) {
+      const { open } = sqlite.require();
+      const sqlite3 = nativeSqlite.require();
       /** @type {SqliteDb} */
       this.#db = await open({
         filename: filePath,
@@ -404,6 +404,7 @@ class PuddySqlInstance extends PuddySqlEngine {
    * @throws {Error} If a SQL engine has already been set for this instance.
    */
   setSqlite3(db) {
+    const { Database } = sqlite.require();
     if (!(db instanceof Database)) throw new Error('Invalid type for db. Expected a Sqlite3.');
     if (this.isSqlEngineEmpty()) {
       this.setSqlEngine('sqlite3');
@@ -550,6 +551,7 @@ class PuddySqlInstance extends PuddySqlEngine {
    */
   async initPostgre(config) {
     if (this.isSqlEngineEmpty()) {
+      const pg = postgres.require();
       /** @type {PgPool} */
       this.#db = new pg.Pool(config);
 
@@ -572,6 +574,7 @@ class PuddySqlInstance extends PuddySqlEngine {
    * @throws {Error} If a SQL engine is already set for this instance.
    */
   setPostgre(db) {
+    const pg = postgres.require();
     if (!(db instanceof pg.Pool)) throw new Error('Invalid type for db. Expected a PostgreSQL.');
     if (this.isSqlEngineEmpty()) {
       this.setSqlEngine('postgre');

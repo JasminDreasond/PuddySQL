@@ -6,10 +6,32 @@ engine, existing schema and migration owner first. Reuse the application's
 connection and shutdown hooks. Keep changes in the application. Dependencies
 under `node_modules` can be replaced on install.
 
-If absent, add `puddysql` as a runtime dependency (e.g. `npm install puddysql`).
-The Node entry loads both drivers, including native `sqlite3`. Verify the import
-on the deployment platform even for a PostgreSQL service. Keep database access
-and credentials on the server.
+## Install only the selected engine
+
+Drivers are optional peer dependencies. Install them as runtime dependencies
+of the application or workspace that imports PuddySQL. On upgrade, declare
+any drivers previously supplied transitively. Keep existing compatible
+versions and the project's lockfile. For npm choose the matching command.
+
+| Use | Install |
+| --- | --- |
+| SQLite | `npm install puddysql sqlite@5 sqlite3@5` |
+| PostgreSQL | `npm install puddysql pg@8` |
+| Both engines | `npm install puddysql pg@8 sqlite@5 sqlite3@5` |
+| Helpers only, e.g. Tags | `npm install puddysql` |
+
+Check the installed package's peerDependencies for exact ranges. For example,
+to upgrade the native SQLite driver separately use `npm install sqlite3@6`
+on a compatible Node platform and rerun the SQLite tests. The sqlite package
+provides the promise wrapper. The sqlite3 package supplies the native driver.
+The pg client version is independent of the PostgreSQL server version.
+Keep credentials and database access on the server.
+
+If a driver fails to load, its root and Modules exports are undefined.
+Initialization of that engine reports the install command. Inspect the
+error's cause for a missing dependency or a native binary mismatch. Check
+`npm ls puddysql pg sqlite sqlite3` for duplicate versions when passing an
+external pool or database handle. Instance checks driver class identity.
 
 ## Working SQLite integration
 

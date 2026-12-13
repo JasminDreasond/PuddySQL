@@ -4,6 +4,10 @@ Extends [`PuddySqlEngine`](./PuddySqlEngine.md) to provide high-level SQL operat
 
 ---
 
+Install [the selected engine’s optional peers](./usage.md#install-only-the-selected-engine)
+before initializing a connection. SQLite needs `sqlite` and `sqlite3`.
+PostgreSQL needs `pg`. The other engine may be absent.
+
 ## 🧠 Constructor
 
 ```js

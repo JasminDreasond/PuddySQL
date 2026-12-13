@@ -1,4 +1,4 @@
-import { pg } from './Modules.mjs';
+import { postgres } from './Drivers.mjs';
 import PuddySqlEngine from './PuddySqlEngine.mjs';
 import PuddySqlTags from './PuddySqlTags.mjs';
 import { isJsonObject } from './tiny-modules/basics/objChecker.mjs';
@@ -742,6 +742,13 @@ class PuddySqlQuery {
     );
   };
 
+  /** @param {string} value */
+  #escapeLiteral(value) {
+    if (typeof value !== 'string') throw new TypeError('Expected a string boost value');
+    if (this.#db.getSqlEngine() === 'postgre') return postgres.require().escapeLiteral(value);
+    return `'${value.replaceAll("'", "''")}'`;
+  }
+
   /**
    * Generates a SELECT clause based on the input, supporting SQL expressions, aliases,
    * and boosts using CASE statements.
@@ -890,13 +897,13 @@ class PuddySqlQuery {
               `
         EXISTS (
           SELECT 1 FROM json_each(${col})
-          WHERE json_each.value IN (${value.map((v) => pg.escapeLiteral(v)).join(', ')})
+          WHERE json_each.value IN (${value.map((v) => this.#escapeLiteral(v)).join(', ')})
         )
       `.trim(),
             );
             cases.push(`WHEN ${conditions.join(' OR ')} THEN ${weight}`);
           } else if (typeof value === 'string') {
-            const safeVal = pg.escapeLiteral(value);
+            const safeVal = this.#escapeLiteral(value);
             const conditions = columns.map((col) =>
               `
         EXISTS (
@@ -922,7 +929,7 @@ class PuddySqlQuery {
             );
 
           const conditions = columns.map((col) => {
-            const inList = value.map((v) => pg.escapeLiteral(v)).join(', ');
+            const inList = value.map((v) => this.#escapeLiteral(v)).join(', ');
             return `${col} IN (${inList})`;
           });
           cases.push(`WHEN ${conditions.join(' OR ')} THEN ${weight}`);
@@ -935,7 +942,7 @@ class PuddySqlQuery {
             `'${opValue}' operator requires a string value. Got: ${typeof value}`,
           );
 
-        const safeVal = pg.escapeLiteral(
+        const safeVal = this.#escapeLiteral(
           ['LIKE', 'ILIKE'].includes(opValue) ? `%${value}%` : value,
         );
         const conditions = columns.map((col) => `${col} ${operator} ${safeVal}`);
@@ -1262,11 +1269,14 @@ class PuddySqlQuery {
    */
   #tagClause(group, cache, flat) {
     if (group.itemIdColumn !== undefined) {
-      return new PuddySqlTags(group.column)._parseWhere({
-        ...group,
-        tableName: group.tableName ?? this.#settings.name,
-        outerIdColumn: group.outerIdColumn ?? this.#settings.id,
-      }, cache);
+      return new PuddySqlTags(group.column)._parseWhere(
+        {
+          ...group,
+          tableName: group.tableName ?? this.#settings.name,
+          outerIdColumn: group.outerIdColumn ?? this.#settings.id,
+        },
+        cache,
+      );
     }
     const tag = this.getTagEditor(group.column ?? '');
     return flat ? tag._parseWhereFlat(group, cache) : tag._parseWhere(group, cache);

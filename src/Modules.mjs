@@ -1,10 +1,7 @@
-import * as sqlite3Module from 'sqlite3';
-import * as pgModule from 'pg';
+import { postgres, nativeSqlite } from './Drivers.mjs';
 
-/** @type {import('pg')} */
-// @ts-ignore
-export const pg = pgModule.default || pgModule;
+/** Undefined when the optional PostgreSQL driver cannot be loaded. */
+export const pg = postgres.value;
 
-/** @type {import('sqlite3')} */
-// @ts-ignore
-export const sqlite3 = sqlite3Module.default || sqlite3Module;
+/** Undefined when the optional SQLite native driver cannot be loaded. */
+export const sqlite3 = nativeSqlite.value;

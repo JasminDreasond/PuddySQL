@@ -1,3 +1,3 @@
-import PuddySql from '../dist';
+import PuddySql from 'puddysql';
 
 console.log(PuddySql);
