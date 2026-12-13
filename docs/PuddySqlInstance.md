@@ -162,12 +162,32 @@ Checks if the database connection is open by running a test query (`SELECT 1`).
 
 ---
 
-### `initSqliteWasm(): Promise<void>` and `setSqliteWasm(db): void`
+### `initSqliteWasm(options?): Promise<void>` and `setSqliteWasm(db): void`
 
 Install `@sqlite.org/sqlite-wasm` for [browser or Node.js use](./usage.md#sqlite-wasm-in-the-browser).
 Initialize an in-memory database with `await instance.initSqliteWasm()` or
 adopt an open OO1 database with `instance.setSqliteWasm(db)`. Both use the
 SQLite dialect and close the database on `destroy()`.
+
+- `filename` defaults to `:memory:`. Named virtual files are temporary.
+- `flags` passes OO1 open flags to the driver, which supplies the default.
+- `opfs: true` opens a persistent `OpfsDb` in the current browser worker.
+  Provide an absolute filename such as `/notes.sqlite3`. Initialization rejects
+  if OPFS is unavailable. See [worker setup](./usage.md#dedicated-worker-with-opfs).
+
+### `initSqliteWasmWorker(options?)` and `setSqliteWasmWorker(worker, options?)`
+
+Both return a promise and accept the same storage options as `initSqliteWasm`.
+`initSqliteWasmWorker` starts the packaged module worker by default. Set
+`workerUrl` to a string or `URL` to load your own module that imports
+`puddysql/Worker`. Relative strings resolve against the page.
+Pass `workerOptions` to configure the worker's `name`, `credentials` or `type`.
+The default type is `'module'`. A classic worker requires a compatible custom bundle.
+`setSqliteWasmWorker` takes ownership of a
+fresh dedicated worker running `puddysql/Worker`. Await initialization before
+using the usual table and query methods. Values cross the worker boundary
+by structured clone. `getDb()` returns the proxy. `destroy()` closes the
+database and terminates the worker. See [worker setup](./usage.md#dedicated-worker-with-opfs).
 
 ### 🐿️ `initSqlite3(filePath?: string = ':memory:'): Promise<void>`
 

@@ -96,8 +96,11 @@ From a checkout with dependencies installed (`npm ci`), run `npm run dev`
 and open [the local test page](http://127.0.0.1:4173/). Set `PORT` to change
 the port. Restart the command after source changes to rebuild the browser modules.
 
-The in-memory suite starts fresh on every reload. The SQL console uses a separate
-SQLite WASM database backed by localStorage. Use **Insert note** to load a
+Choose **Main thread · localStorage** or [**Worker · OPFS**](http://127.0.0.1:4173/?mode=worker)
+in the persistent database panel. Switching modes reloads the page and runs the
+in-memory tests in the selected context. The console keeps separate databases
+for each mode. The worker uses `/puddysql-lab.sqlite3` in OPFS.
+Use **Insert note** to load a
 parameterized example, edit the JSON array and click **Execute**. Choose
 **Read notes** and **Execute** to inspect the rows. Use `all` for multiple rows,
 `get` for one row and `run` for changes. **Log to DevTools** enables SQL logging.

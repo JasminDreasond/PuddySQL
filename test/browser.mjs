@@ -19,6 +19,7 @@ const page = (await readFile('test/browser.html', 'utf8')).replace(
 
 // Only expose the test page and runtime assets on loopback.
 const assets = new Map([['/console.mjs', 'test/console.mjs']]);
+assets.set('/opfs-worker.mjs', 'test/opfs-worker.mjs');
 for (const [url, dir] of [
   ['/dist/browser/', 'dist/browser'],
   ['/sqlite/', 'node_modules/@sqlite.org/sqlite-wasm/dist'],
@@ -30,14 +31,22 @@ for (const [url, dir] of [
 
 const server = createServer(async (req, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  if (req.url === '/') {
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
+  res.setHeader('Cross-Origin-Embedder-Policy', 'require-corp');
+  const pathname = req.url.split('?')[0];
+  if (pathname === '/') {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     return res.end(page);
   }
-  const path = assets.get(req.url);
+  const path = assets.get(pathname);
   if (!path) return res.writeHead(404).end();
   try {
-    const data = await readFile(path);
+    let data = await readFile(path);
+    // Module workers do not inherit the page's import map.
+    if (path.startsWith('dist/browser/'))
+      data = data
+        .toString()
+        .replaceAll('@sqlite.org/sqlite-wasm', imports['@sqlite.org/sqlite-wasm']);
     res.writeHead(200, {
       'Content-Type': extname(path) === '.wasm' ? 'application/wasm' : 'text/javascript',
     });
@@ -76,34 +85,49 @@ if (!manual) {
         'fail',
         await tab.innerText('#verification'),
       );
+      await tab.waitForSelector('#summary[data-state]');
     }
     await checkSuite();
     console.log(await tab.innerText('#suite'));
-    await tab.click('#sample');
-    const note = 'Saved ' + Date.now();
-    await tab.fill('#params', JSON.stringify([note]));
-    await tab.click('#execute');
-    assert.equal(
-      await tab.getAttribute('#summary', 'data-state'),
-      'pass',
-      await tab.innerText('#summary'),
-    );
-    await Promise.all([tab.waitForEvent('load'), tab.click('#verify')]);
+    for (const mode of ['main', 'worker']) {
+      if (mode === 'worker') {
+        await Promise.all([tab.waitForEvent('load'), tab.selectOption('#mode', mode)]);
+        await checkSuite();
+        assert.ok(!(await tab.innerText('#results')).includes('Saved main'));
+      }
+      assert.equal(await tab.inputValue('#mode'), mode);
+      await tab.click('#sample');
+      const note = 'Saved ' + mode + ' ' + Date.now();
+      await tab.fill('#params', JSON.stringify([note]));
+      await tab.evaluate(() => document.querySelector('#summary').removeAttribute('data-state'));
+      await tab.click('#execute');
+      await tab.waitForSelector('#summary[data-state]');
+      assert.equal(
+        await tab.getAttribute('#summary', 'data-state'),
+        'pass',
+        await tab.innerText('#summary'),
+      );
+      await Promise.all([tab.waitForEvent('load'), tab.click('#verify')]);
+      await checkSuite();
+      assert.equal(await tab.getAttribute('#verification', 'data-state'), 'pass');
+      assert.ok(
+        (await tab.innerText('#results')).includes(note),
+        'Console note missing after reload',
+      );
+      console.log(await tab.innerText('#verification'));
+      console.log('PASS · Console note survived reload');
+      await tab.reload();
+      await checkSuite();
+      assert.ok(
+        (await tab.innerText('#results')).includes(note),
+        'Note missing after ordinary refresh',
+      );
+      console.log('PASS · Ordinary refresh preserved console data');
+    }
+    await Promise.all([tab.waitForEvent('load'), tab.selectOption('#mode', 'main')]);
     await checkSuite();
-    assert.equal(await tab.getAttribute('#verification', 'data-state'), 'pass');
-    assert.ok(
-      (await tab.innerText('#results')).includes(note),
-      'Console note missing after reload',
-    );
-    console.log(await tab.innerText('#verification'));
-    console.log('PASS · Console note survived reload');
-    await tab.reload();
-    await checkSuite();
-    assert.ok(
-      (await tab.innerText('#results')).includes(note),
-      'Note missing after ordinary refresh',
-    );
-    console.log('PASS · Ordinary refresh preserved console data');
+    assert.match(await tab.innerText('#results'), /Saved main/);
+    assert.doesNotMatch(await tab.innerText('#results'), /Saved worker/);
 
     // Simulate storage loss only in Playwright's disposable browser context.
     await tab.addInitScript(() => localStorage.clear());

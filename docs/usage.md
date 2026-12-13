@@ -40,7 +40,9 @@ Use an ESM bundler that honors the `browser` export condition and serves
 the driver's `sqlite3.wasm` asset. The browser build excludes Node.js drivers.
 For an unbundled example, run `npm run dev` from a repository checkout
 with development dependencies installed. Open http://127.0.0.1:4173/ to run
-the browser suite. The local server generates an import map from the package
+the browser suite. Select **Worker · OPFS** or open
+[the worker lab](http://127.0.0.1:4173/?mode=worker) to run the console through
+the proxy. Each mode has its own persistent database. The local server generates an import map from the package
 exports and serves the WASM file with the `application/wasm` MIME type.
 
 ```js
@@ -63,6 +65,79 @@ pass it to `db.setSqliteWasm(connection)` instead of calling `initSqliteWasm()`.
 `getDb()` returns that connection and `destroy()` closes it. Both SQLite
 drivers report `sqlite3` from `getSqlEngine()`. WASM executes synchronously
 inside the promise API. Run heavy queries in a worker to keep the UI responsive.
+
+### Main thread without OPFS
+
+Call `await db.initSqliteWasm({ filename: '/notes.sqlite3', flags: 'ct' })`
+to open a named file in the WASM virtual filesystem. The OO1 flags here
+enable creation and SQL tracing. Omit `flags` for the driver defaults.
+The virtual file does not survive a page reload.
+
+### Dedicated worker with OPFS
+
+Serve the page and worker over HTTPS or localhost with these response headers
+for [SQLite OPFS](https://sqlite.org/wasm/doc/trunk/persistence.md).
+
+```http
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Embedder-Policy: require-corp
+```
+
+Bundle the worker as an ES module and serve the driver's WASM and
+`sqlite3-opfs-async-proxy.js` assets. Workers do not inherit page import maps.
+Use a bundler that handles module workers created with `new URL(..., import.meta.url)`.
+The packaged worker runs SQLite while the instance stays on the page.
+
+```js
+import PuddySql from 'puddysql';
+
+const db = new PuddySql.Instance();
+await db.initSqliteWasmWorker({ opfs: true, filename: '/notes.sqlite3' });
+try {
+  await db.run('CREATE TABLE IF NOT EXISTS notes (body TEXT)', []);
+  await db.run('INSERT INTO notes VALUES ($1)', ['Hello']);
+  console.log(await db.all('SELECT body FROM notes'));
+} finally {
+  await db.destroy();
+}
+```
+
+OPFS requires an absolute path and initialization rejects if OPFS is unavailable.
+Use `await db.initSqliteWasmWorker()` for an in-memory worker.
+
+To serve the worker at a custom URL, bundle an entry containing
+`import 'puddysql/Worker';` and replace the initialization call above with
+the following code. The worker script and its dependencies must be accessible
+to a module worker.
+
+```js
+await db.initSqliteWasmWorker({
+  workerUrl: '/assets/notes-worker.js',
+  workerOptions: { name: 'notes', credentials: 'same-origin' },
+  opfs: true,
+  filename: '/notes.sqlite3',
+});
+```
+
+`workerUrl` accepts a string or a `URL`. Relative strings resolve against the
+page. Use `new URL('./notes-worker.js', import.meta.url)` for a module-relative
+path. Omit the option to use the packaged worker.
+
+The optional `workerOptions` object configures the browser's `Worker` constructor.
+The default type is `'module'`. Use `workerOptions: { type: 'classic' }` only
+with a custom `workerUrl` serving a classic-compatible bundle of the proxy.
+
+You can also create the worker yourself from the same entry.
+
+```js
+const worker = new Worker(new URL('./notes-worker.js', import.meta.url), { type: 'module' });
+await db.setSqliteWasmWorker(worker, { opfs: true, filename: '/notes.sqlite3' });
+```
+
+Use one fresh dedicated worker per instance. PuddySQL owns its message handlers
+and terminates it after closing the database. Use the instance for queries.
+`getDb()` returns the proxy in this mode. For direct OO1 access inside your
+own worker, use `initSqliteWasm` there.
 
 ## Working SQLite integration
 

@@ -1,3 +1,6 @@
+import { openWasm, wasmQueries } from './SqliteWasm.mjs';
+import WasmWorkerProxy from './WasmWorkerProxy.mjs';
+/** @typedef {import('./SqliteTypes.mjs').WasmOptions} WasmOptions */
 import { isJsonObject } from './tiny-modules/basics/objChecker.mjs';
 import { sqlitePlaceholders, validatePostgresParams } from './Utils.mjs';
 import { postgres, nativeSqlite, sqlite } from './Drivers.mjs';
@@ -342,7 +345,7 @@ class PuddySqlInstance extends PuddySqlEngine {
    * This gives direct access to the internal database connection (PostgreSQL `Pool` or SQLite3 `Database`),
    * which can be useful for advanced queries or database-specific operations not covered by this wrapper.
    *
-   * @returns {SqliteDb|PgPool|WasmDb} The internal database instance, or `null` if not initialized.
+   * @returns {SqliteDb|PgPool|WasmDb|WasmWorkerProxy} The internal database instance, or `null` if not initialized.
    */
   getDb() {
     if (!this.#db) throw new Error('Database instance is not initialized');
@@ -410,15 +413,62 @@ class PuddySqlInstance extends PuddySqlEngine {
     this.#configureSqlite(db, db);
   }
 
-  /** Open an in-memory SQLite database using the optional WASM driver. */
-  async initSqliteWasm() {
+  /**
+   * Open SQLite WASM in the current thread. OPFS requires an isolated browser worker.
+   * @param {object} [options]
+   * @param {string} [options.filename] Virtual filename (defaults to :memory:) or required absolute OPFS path.
+   * @param {string} [options.flags] SQLite OO1 open flags, e.g. "c" or "r".
+   * @param {boolean} [options.opfs=false] Require persistent OPFS storage.
+   * @returns {Promise<void>}
+   */
+  async initSqliteWasm(options = {}) {
     if (!this.isSqlEngineEmpty())
       throw new Error('SQL has already been initialized in this instance!');
-    const { default: init } = await import('@sqlite.org/sqlite-wasm');
-    const sqlite3 = await init();
+    const db = await openWasm(options);
+    try {
+      this.setSqliteWasm(db);
+    } catch (error) {
+      db.close();
+      throw error;
+    }
+  }
+
+  /**
+   * Start the packaged module worker. Pass opfs and an absolute filename for persistence.
+   * A custom workerUrl must load the puddysql/Worker entry. Relative paths resolve against the page.
+   * workerOptions overrides the module worker defaults. Classic workers need a compatible custom script.
+   * @param {WasmOptions & { workerUrl?: string | URL, workerOptions?: import('./SqliteTypes.mjs').BrowserWorkerOptions }} [options]
+   */
+  async initSqliteWasmWorker({ workerUrl, workerOptions, ...options } = {}) {
     if (!this.isSqlEngineEmpty())
       throw new Error('SQL has already been initialized in this instance!');
-    this.setSqliteWasm(new sqlite3.oo1.DB(':memory:'));
+    const worker =
+      workerUrl === undefined
+        ? new Worker(new URL('./PuddySqlWorker.mjs', import.meta.url), {
+            type: 'module',
+            ...workerOptions,
+          })
+        : new Worker(workerUrl, { type: 'module', ...workerOptions });
+    await this.setSqliteWasmWorker(worker, options);
+  }
+
+  /**
+   * Take ownership of a fresh dedicated Worker running puddysql/Worker.
+   * destroy() closes its database and terminates the worker.
+   * @param {import('./SqliteTypes.mjs').BrowserWorker} worker
+   * @param {WasmOptions} [options]
+   */
+  async setSqliteWasmWorker(worker, options = {}) {
+    if (!this.isSqlEngineEmpty())
+      throw new Error('SQL has already been initialized in this instance!');
+    const proxy = new WasmWorkerProxy(worker);
+    await proxy.open(options);
+    try {
+      this.#configureSqlite(proxy, proxy);
+    } catch (error) {
+      await proxy.close();
+      throw error;
+    }
   }
 
   /**
@@ -428,25 +478,11 @@ class PuddySqlInstance extends PuddySqlEngine {
   setSqliteWasm(db) {
     if (!db?.isOpen?.() || typeof db.selectObjects !== 'function')
       throw new TypeError('Expected an open SQLite WASM database.');
-    this.#configureSqlite(db, {
-      async all(sql, params) {
-        return db
-          .selectObjects(sql, params?.length ? params : undefined)
-          .map((row) => ({ ...row }));
-      },
-      async get(sql, params) {
-        const row = db.selectObject(sql, params?.length ? params : undefined);
-        return row && { ...row };
-      },
-      async run(sql, params) {
-        db.exec({ sql, bind: params?.length ? params : undefined });
-        return { changes: db.changes(), lastID: db.selectValue('SELECT last_insert_rowid()') };
-      },
-    });
+    this.#configureSqlite(db, wasmQueries(db));
   }
 
   /**
-   * @param {SqliteDb|WasmDb} connection
+   * @param {SqliteDb|WasmDb|WasmWorkerProxy} connection
    * @param {{all: (sql: string, params: any[]) => Promise<any[]>, get: (sql: string, params: any[]) => Promise<any>, run: (sql: string, params: any[]) => Promise<any>}} db
    */
   #configureSqlite(connection, db) {

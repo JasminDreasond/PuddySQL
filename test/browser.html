@@ -205,7 +205,10 @@
           <section>
             <header>
               <h2>Persistent database</h2>
-              <small>LOCAL STORAGE</small>
+              <select id="mode" aria-label="SQLite WASM mode">
+                <option value="main">Main thread · localStorage</option>
+                <option value="worker">Worker · OPFS</option>
+              </select>
             </header>
             <p>
               Save a unique row, reload this page and read it back from SQLite. Use one tab at a
@@ -247,7 +250,7 @@ SELECT * FROM lab_notes ORDER BY id DESC</textarea>
         </div>
         <section id="suite">
           <header>
-            <h2>In-memory tests</h2>
+            <h2>SQLite WASM tests</h2>
             <button class="secondary" onclick="location.reload()">Run again</button>
           </header>
           <p role="status">Running…</p>
@@ -256,6 +259,7 @@ SELECT * FROM lab_notes ORDER BY id DESC</textarea>
       </div>
     </main>
     <script type="module">
+      const workerMode = new URLSearchParams(location.search).get('mode') === 'worker';
       let PuddySql, raw;
       const cases = [
         [
@@ -268,9 +272,15 @@ SELECT * FROM lab_notes ORDER BY id DESC</textarea>
           },
         ],
         [
-          'Open an in-memory database',
+          workerMode
+            ? 'Open in-memory database in worker'
+            : 'Open in-memory database on main thread',
           async (db) => {
-            await db.initSqliteWasm();
+            if (workerMode)
+              await db.initSqliteWasmWorker({
+                workerUrl: new URL('/opfs-worker.mjs', location.href),
+              });
+            else await db.initSqliteWasm();
             raw = db.getDb();
             equal(db.getSqlEngine(), 'sqlite3');
             equal(await db.isDbOpen(), true);
@@ -331,8 +341,64 @@ SELECT * FROM lab_notes ORDER BY id DESC</textarea>
           'Close the database',
           async (db) => {
             await db.destroy();
-            equal(raw.isOpen(), false);
+            if (!workerMode) equal(raw.isOpen(), false);
             equal(await db.isDbOpen(), false);
+          },
+        ],
+        [
+          'Open a virtual file on the main thread',
+          async () => {
+            const file = new PuddySql.Instance();
+            await file.initSqliteWasm({ filename: '/main.sqlite3', flags: 'ct' });
+            try {
+              equal(file.getDb().filename, '/main.sqlite3');
+              equal(await file.get('SELECT 42 AS n'), { n: 42 });
+            } finally {
+              await file.destroy();
+            }
+          },
+        ],
+        [
+          'Reopen an OPFS database in a new worker',
+          async () => {
+            const name = crypto.randomUUID() + '.sqlite3';
+            const root = await navigator.storage.getDirectory();
+            try {
+              for (const write of [true, false]) {
+                const db = new PuddySql.Instance();
+                const options = { opfs: true, filename: '/' + name };
+                if (write) await db.initSqliteWasmWorker(options);
+                else {
+                  const worker = new Worker('/opfs-worker.mjs', { type: 'module' });
+                  await db.setSqliteWasmWorker(worker, options);
+                }
+                try {
+                  if (write) {
+                    await db.run('CREATE TABLE notes (body TEXT)', []);
+                    const insert = await db.run('INSERT INTO notes VALUES ($1)', ['persistent']);
+                    equal(insert.changes, 1);
+                    equal(insert.lastID, 1);
+                  }
+                  const results = await Promise.all([
+                    db.get('SELECT body FROM notes'),
+                    db.all('SELECT $2 AS b, $1 AS a', [1, 2]),
+                    db.get('SELECT * FROM missing').then(
+                      () => false,
+                      (e) => /no such table/.test(e.message),
+                    ),
+                  ]);
+                  equal(results, [{ body: 'persistent' }, [{ b: 2, a: 1 }], true]);
+                  equal(await db.isDbOpen(), true);
+                } finally {
+                  await db.destroy();
+                }
+                equal(await db.isDbOpen(), false);
+              }
+            } finally {
+              await root.removeEntry(name).catch((error) => {
+                if (error.name !== 'NotFoundError') throw error;
+              });
+            }
           },
         ],
       ];

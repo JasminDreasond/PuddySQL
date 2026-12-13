@@ -834,6 +834,68 @@ test('tag lookup joins image and tag IDs without changing tag names', async (t) 
   ]);
 });
 
+test('SQLite worker URL and options are used only when constructing the worker', async (t) => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'Worker');
+  t.after(() => {
+    if (original) Object.defineProperty(globalThis, 'Worker', original);
+    else delete globalThis.Worker;
+  });
+  const workerUrl = new URL('https://example.test/assets/db.mjs?v=2');
+  let expected;
+  globalThis.Worker = class {
+    constructor(url, options) {
+      assert.equal(url, workerUrl);
+      assert.deepEqual(options, expected);
+    }
+    postMessage({ id, method, args }) {
+      if (method === 'open') assert.deepEqual(args, [{ filename: '/notes.sqlite3', opfs: true }]);
+      queueMicrotask(() => this.onmessage({ data: { id } }));
+    }
+    terminate() {}
+  };
+  for (const workerOptions of [
+    undefined,
+    { name: 'notes' },
+    { type: 'classic', credentials: 'omit' },
+  ]) {
+    expected = { type: 'module', ...workerOptions };
+    const db = new Source.Instance();
+    await db.initSqliteWasmWorker({
+      workerUrl,
+      workerOptions,
+      filename: '/notes.sqlite3',
+      opfs: true,
+    });
+    await db.destroy();
+  }
+});
+
+test('SQLite worker startup errors release the worker and leave the instance reusable', async () => {
+  const db = new Source.Instance();
+  let terminated = false;
+  const worker = {
+    postMessage({ id }) {
+      queueMicrotask(() => this.onmessage({ data: { id, error: { message: 'open failed' } } }));
+    },
+    terminate() {
+      terminated = true;
+    },
+  };
+  await assert.rejects(db.setSqliteWasmWorker(worker), /open failed/);
+  assert.ok(terminated);
+  assert.ok(db.isSqlEngineEmpty());
+});
+
+test('SQLite WASM requires an OPFS path and never falls back to volatile storage', async () => {
+  const db = new Source.Instance();
+  await assert.rejects(db.initSqliteWasm({ opfs: true }), /absolute OPFS path/);
+  await assert.rejects(
+    db.initSqliteWasm({ opfs: true, filename: '/notes.sqlite3' }),
+    /browser worker/,
+  );
+  assert.ok(db.isSqlEngineEmpty());
+});
+
 test('SQLite WASM supports table operations, numbered parameters and teardown', async (t) => {
   const db = new Source.Instance();
   await db.initSqliteWasm();

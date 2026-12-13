@@ -1,12 +1,19 @@
 import PuddySql from 'puddysql';
-import init from '@sqlite.org/sqlite-wasm';
 
 const db = new PuddySql.Instance();
 const byId = (id) => document.getElementById(id);
 const verification = byId('verification');
 const summary = byId('summary');
 const results = byId('results');
-const pending = 'puddysql.lab.pending';
+const mode = byId('mode');
+const workerMode = new URLSearchParams(location.search).get('mode') === 'worker';
+mode.value = workerMode ? 'worker' : 'main';
+const pending = 'puddysql.lab.pending.' + mode.value;
+mode.onchange = async () => {
+  mode.disabled = true;
+  if (!db.isSqlEngineEmpty()) await db.destroy();
+  location.href = mode.value === 'worker' ? '/?mode=worker' : '/';
+};
 
 function report(element, state, message) {
   element.textContent = message;
@@ -46,7 +53,9 @@ async function execute() {
     render(rows);
     const count = method === 'run' ? 'Statement completed' : rows.length + ' rows';
     report(summary, 'pass', count + ' · ' + duration + ' ms');
-    byId('storage').textContent = db.getDb().storageSize() + ' B';
+    byId('storage').textContent = workerMode
+      ? '/puddysql-lab.sqlite3'
+      : db.getDb().storageSize() + ' B';
   } catch (error) {
     report(summary, 'fail', String(error));
   }
@@ -61,14 +70,23 @@ function preset(id, sql, method = 'all', params = []) {
   };
 }
 
-async function verify(sqlite) {
+async function verify() {
   byId('verify').disabled = true;
   try {
-    if (!sqlite.capi.sqlite3_get_autocommit(db.getDb()))
-      throw new Error('Commit or roll back the open transaction first.');
     const token = crypto.randomUUID();
-    await db.run('CREATE TABLE IF NOT EXISTS lab_refresh (id INTEGER PRIMARY KEY, token TEXT)', []);
-    await db.run('INSERT OR REPLACE INTO lab_refresh VALUES (1, $1)', [token]);
+    // BEGIN rejects if the console already has an open transaction.
+    await db.run('BEGIN', []);
+    try {
+      await db.run(
+        'CREATE TABLE IF NOT EXISTS lab_refresh (id INTEGER PRIMARY KEY, token TEXT)',
+        [],
+      );
+      await db.run('INSERT OR REPLACE INTO lab_refresh VALUES (1, $1)', [token]);
+      await db.run('COMMIT', []);
+    } catch (error) {
+      await db.run('ROLLBACK', []).catch(() => {});
+      throw error;
+    }
     sessionStorage.setItem(pending, token);
     await db.destroy();
     location.reload();
@@ -79,8 +97,17 @@ async function verify(sqlite) {
 }
 
 try {
-  const sqlite = await init();
-  db.setSqliteWasm(new sqlite.oo1.JsStorageDb('local'));
+  if (workerMode) {
+    await db.initSqliteWasmWorker({
+      workerUrl: '/opfs-worker.mjs',
+      filename: '/puddysql-lab.sqlite3',
+      opfs: true,
+    });
+  } else {
+    const { default: init } = await import('@sqlite.org/sqlite-wasm');
+    const sqlite = await init();
+    db.setSqliteWasm(new sqlite.oo1.JsStorageDb('local'));
+  }
   const expected = sessionStorage.getItem(pending);
   if (expected) {
     sessionStorage.removeItem(pending);
@@ -109,7 +136,7 @@ try {
       execute();
     }
   };
-  byId('verify').onclick = () => verify(sqlite);
+  byId('verify').onclick = verify;
   byId('verify').disabled = byId('editor').disabled = false;
   await execute();
 } catch (error) {
