@@ -41,13 +41,14 @@ npm install puddysql
 * 📃 Smart pagination with automatic counters
 * 🧪 Strong input validation and type safety
 
-### Build 📦
+### Navigation for coding agents
 
-To get started, please install the project dependencies. It is **mandatory** to run the build command afterward to ensure the module works correctly:
-```bash
-npm install
-npm run build:essentials
-```
+- **Using the package** — [integration example](./docs/usage.md). In an installed
+  package, open `node_modules/puddysql/dist/AGENTS.md` for a versioned map of
+  public imports, type declarations and runtime files.
+- **Maintaining the repository** — open `AGENTS.md` at the checkout root for
+  the source map and test workflow. Run `npm ci` and `npm run build` to generate
+  local helpers, declarations, bundles and the package guide.
 
 ---
 
