@@ -115,7 +115,9 @@ Initializes a new table if it hasn't already been created.
 
 ### 🔍 `getTable(tableName: string): PuddySqlQuery`
 
-Returns the existing table instance for a given name.
+Returns the existing table instance for a given name. A dynamic lookup has
+no schema information. Keep the result of `initTable` for column completion
+and [typed rows](PuddySqlQuery.md#-sqltableconfig).
 
 * Throws if table does not exist.
 

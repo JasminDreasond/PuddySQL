@@ -11,13 +11,34 @@ Perfect for advanced search interfaces, dashboards, data exploration tools, or a
 ## 🗃️ Core Types & Initialization
 
 ### 🧩 SqlTableConfig  
-Defines the schema structure for programmatic SQL table creation or modification.  
-Each array entry represents a single column with this 4-item tuple format:  
-`[columnName, columnType, columnOptions, columnMeta]`  
-- **columnName** (`string`): Name of the column, e.g., `"id"`, `"username"`.  
-- **columnType** (`string`): SQL data type, e.g., `"TEXT"`, `"INTEGER"`.  
-- **columnOptions** (`string`): SQL options like `NOT NULL`, `PRIMARY KEY`, `DEFAULT`.  
-- **columnMeta** (`any`): Arbitrary metadata (UI hints, descriptions, tags).  
+Use one tuple per column or table constraint. The constructor accepts
+`[name, type]`, `[name, type, options]` and `[constraint]`. Only the first two
+forms contribute properties to a row.
+
+Pass the schema inline for automatic inference. For a reusable JavaScript schema,
+preserve the literal values with a JSDoc const assertion. In TypeScript use
+`as const` after the array.
+
+```js
+const columns = /** @type {const} */ ([
+  ['id', 'INTEGER', 'PRIMARY KEY'],
+  ['email', 'TEXT'],
+  ['active', 'BOOLEAN', 'NOT NULL'],
+  ['UNIQUE (email)'],
+]);
+const users = await db.initTable({ name: 'users', id: 'id' }, columns);
+/** @typedef {import('puddysql/Query').TableRow<typeof columns>} User */
+const user = await users.get(1);
+if (user) console.log(user.id, user.email?.trim(), user.active);
+```
+
+With strict null checks, `id` is a number, `email` is a string or null and
+`active` is a boolean. Nullability comes from inline `PRIMARY KEY` and
+`NOT NULL` options. Table constraints, custom projections and later migrations
+do not change the inferred row. For explicit annotations, replace the former
+four type arguments with `PuddySqlQuery<typeof columns>` and use
+`SqlTableConfig` without type arguments. The emitted const type parameters
+require TypeScript 5.0 or later.
 
 ---
 
@@ -945,7 +966,21 @@ Query only: `_searchQuery(searchData)`
 
 #### Returns:
 
-* `Promise<FreeObj[] | PaginationResult>`
+Without `perPage`, or with `perPage: null`, the result is an array. A positive
+`perPage` returns an object with `items`, `totalItems` and `totalPages`.
+For a dynamic `number | null`, use `Array.isArray(result)` to distinguish them.
+
+```js
+const rows = await users.search();
+console.log(rows[0]?.email);
+
+const page = await users.search({ perPage: 10, select: ['id', 'active'] });
+console.log(page.totalItems, page.items[0]?.active);
+```
+
+The editor suggests all schema columns by default and only the selected keys
+for literal column lists. Dynamic lists and complex SQL expressions use partial rows.
+
 
 #### Example:
 

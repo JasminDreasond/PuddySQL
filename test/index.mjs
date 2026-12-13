@@ -538,6 +538,20 @@ test('search intersects ordinary and tag criteria', async (t) => {
   );
 });
 
+test('table constraints stay in the schema and out of returned rows', async (t) => {
+  const db = await sqlite(t);
+  const columns = /** @type {const} */ ([
+    ['id', 'Integer', 'Primary KEY'],
+    ['email', 'TEXT'],
+    ['active', 'Bool', 'Not NULL'],
+    ['UNIQUE (email)'],
+  ]);
+  const users = await db.initTable({ name: 'users', id: 'id' }, columns);
+  assert.deepEqual(users.columns, columns);
+  await db.run('INSERT INTO users VALUES (1, NULL, 1)');
+  assert.deepEqual(await users.get(1), { id: 1, email: null, active: true });
+});
+
 test('has matches any subkey when the secondary key is omitted', async (t) => {
   const db = await sqlite(t);
   const table = await db.initTable({ name: 'pairs', id: 'a', subId: 'b' }, [

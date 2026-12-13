@@ -87,7 +87,7 @@
     "structured-query"
   ],
   "scripts": {
-    "test": "npm run test:mjs && npm run test:cjs && npm run test:js",
+    "test": "npm run test:types && npm run test:mjs && npm run test:cjs && npm run test:js",
     "test:js": "node -r @babel/register test/index.js",
     "test:mjs": "node test/index.mjs",
     "test:cjs": "node test/index.cjs",
@@ -102,7 +102,8 @@
     "build-clean": "npm run clean && npm run build",
     "build-dist": "npm run build",
     "clean": "rm -rf dist",
-    "prepublishOnly": "npm run build"
+    "prepublishOnly": "npm run build",
+    "test:types": "tsc --ignoreConfig --strict --noEmit --module nodenext test/schema.mts"
   },
   "devDependencies": {
     "@babel/cli": "^8.0.1",

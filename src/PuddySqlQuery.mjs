@@ -6,58 +6,87 @@ import { isJsonObject } from './tiny-modules/basics/objChecker.mjs';
 /**
  * Base mapper that converts SQL type strings into native TypeScript types.
  * @template {string} T
- * @typedef {T extends 'BOOLEAN' | 'BOOL' | 'boolean' | 'bool' ? boolean : T extends 'BIGINT' | 'bigint' ? bigint : T extends 'INTEGER' | 'INT' | 'SMALLINT' | 'TINYINT' | 'REAL' | 'FLOAT' | 'DOUBLE' | 'DECIMAL' | 'NUMERIC' | 'integer' | 'int' | 'smallint' | 'tinyint' | 'real' | 'float' | 'double' | 'decimal' | 'numeric' ? number : T extends 'JSON' | 'json' ? Record<any, any> : T extends 'TAGS' | 'tags' ? string[] : T extends 'DATE' | 'DATETIME' | 'TIMESTAMP' | 'TIME' | 'date' | 'datetime' | 'timestamp' | 'time' ? Date | string | number : string} MapSqlTypeBase
+ * @typedef {T extends string ? (
+ *   string extends T ? unknown :
+ *   Uppercase<T> extends 'BOOLEAN' | 'BOOL' ? boolean :
+ *   Uppercase<T> extends 'BIGINT' | 'DECIMAL' | 'NUMERIC' ? bigint :
+ *   Uppercase<T> extends 'INTEGER' | 'INT' | 'SMALLINT' | 'TINYINT' | 'REAL' | 'FLOAT' | 'DOUBLE' ? number :
+ *   Uppercase<T> extends 'JSON' ? Record<string, any> :
+ *   Uppercase<T> extends 'TAGS' ? string[] :
+ *   Uppercase<T> extends 'DATE' | 'DATETIME' | 'TIMESTAMP' | 'TIME' ? Date | string | number :
+ *   string
+ * ) : never} MapSqlTypeBase
  */
 
 /**
  * Checks if column options dictate it cannot be null.
  * @template {string} Opts
- * @typedef {Opts extends `${string}NOT NULL${string}` | `${string}not null${string}` | `${string}Not Null${string}` | `${string}PRIMARY KEY${string}` | `${string}primary key${string}` | `${string}Primary Key${string}` ? true : false} IsNotNull
+ * @typedef {Uppercase<Opts> extends `${string}NOT NULL${string}` | `${string}PRIMARY KEY${string}` ? true : false} IsNotNull
  */
 
 /**
  * Extracts column names from the configuration and creates a complete object type.
  * It dynamically allows nulls if 'NOT NULL' or 'PRIMARY KEY' are not present in the column options.
- * @template {SqlTableConfig<string, string, string, string>} C
- * @typedef {{ [K in C[number] as K[0]]: K[1] extends string ? (IsNotNull<K[2] extends string ? K[2] : ""> extends true ? MapSqlTypeBase<K[1]> : MapSqlTypeBase<K[1]> | null) : unknown }} TableRow
+ * @template {SqlTableConfig} C
+ * @typedef {{ [K in Columns<C> as K[0]]: K[1] extends string ? (IsNotNull<K[2] extends string ? K[2] : ""> extends true ? MapSqlTypeBase<K[1]> : MapSqlTypeBase<K[1]> | null) : unknown }} TableRow
  */
 
 /**
  * Represents a partial table row, perfect for insertions and updates.
- * @template {SqlTableConfig<string, string, string, string>} C
+ * @template {SqlTableConfig} C
  * @typedef {Partial<TableRow<C>>} PartialRow
  */
 
 /**
  * Extracts only column names as a string union (e.g., "id" | "name").
- * @template {SqlTableConfig<string, string, string, string>} C
- * @typedef {C[number][0]} ColumnNames
+ * @template {SqlTableConfig} C
+ * @typedef {Columns<C>[0]} ColumnNames
  */
 
 /**
- * @template {string} Item1
- * @template {string} Item2
- * @template {string} Item3
- * @template {string} Item4
- * @typedef {readonly [Item1, Item2, Item3, Item4] | readonly [Item1, Item2, Item3] | readonly [Item1, Item2] | readonly [Item1]} SqlTableItem
+ * A table constraint, a column, or a column with inline SQL options.
+ * @typedef {readonly [constraint: string] | readonly [name: string, type: string] | readonly [name: string, type: string, options: string]} SqlTableItem
+ */
+
+/** @typedef {readonly SqlTableItem[]} SqlTableConfig */
+
+/**
+ * @template {SqlTableConfig} C
+ * @typedef {Exclude<C[number], readonly [string]>} Columns
  */
 
 /**
- * Defines the schema structure used to create or modify SQL tables programmatically.
- *
- * Each entry in the array represents a single column definition as a 4-item tuple:
- *   [columnName, columnType, columnOptions, columnMeta]
- *
- * - `columnName` (`string`) – The name of the column (e.g., `"id"`, `"username"`).
- * - `columnType` (`string`) – The SQL data type (e.g., `"TEXT"`, `"INTEGER"`, `"BOOLEAN"`).
- * - `columnOptions` (`string`) – SQL options like `NOT NULL`, `PRIMARY KEY`, `DEFAULT`, etc.
- * - `columnMeta` (`any`) – Arbitrary metadata related to the column (e.g., for UI, descriptions, tags).
- *
- * @template {string} Item1
- * @template {string} Item2
- * @template {string} Item3
- * @template {string} Item4
- * @typedef {readonly SqlTableItem<Item1,Item2,Item3,Item4>[]} SqlTableConfig
+ * Suggest known columns while allowing SQL expressions and qualified names.
+ * @template {SqlTableConfig} C
+ * @typedef {ColumnNames<C> | (string & {})} ColumnExpression
+ */
+
+/**
+ * @template {SqlTableConfig} C
+ * @template {SelectQuery<C>} [S=SelectQuery<C>]
+ * @typedef {Object} SearchOptions
+ * @property {QueryGroup<C>} [q={}] - Nested criteria object.
+ *        Can be a flat object style or grouped with `{ group: 'AND'|'OR', conditions: [...] }`.
+ * @property {TagCriteria<C>[]|TagCriteria<C>|null} [tagsQ] - One or multiple tag criteria groups.
+ * @property {string[]} [tagsOpsQ] - Optional logical operators between tag groups (e.g., ['AND', 'OR']).
+ * @property {S} [select='*'] - Defines which columns or expressions should be selected in the query.
+ * @property {number|null} [perPage=null] - Number of results per page. If set, pagination is applied.
+ * @property {boolean} [isFlatTags=false] - Use the parseWhereFlat mode to tags.
+ * @property {number} [page=1] - Page number to retrieve when `perPage` is used.
+ * @property {string} [order] - Custom `ORDER BY` clause (e.g. `'created_at DESC'`).
+ * @property {string|JoinObj|JoinObj[]} [join] - A string for single join or array of objects for multiple joins.
+ *        Each object should contain `{ table: 'name', compare: 'ON clause' }`.
+ * @property {number} [limit] - Max number of results to return (ignored when `perPage` is used).
+ */
+
+/**
+ * Full rows by default, selected keys for literal columns, partial rows for SQL expressions.
+ * @template {SqlTableConfig} C
+ * @template {SelectQuery<C>} S
+ * @typedef {S extends '*' | null ? TableRow<C> :
+ *   S extends ColumnNames<C> ? Pick<TableRow<C>, S & keyof TableRow<C>> :
+ *   S extends readonly ColumnNames<C>[] ? (number extends S['length'] ? PartialRow<C> : Pick<TableRow<C>, S[number] & keyof TableRow<C>>) :
+ *   PartialRow<C>} SearchRow
  */
 
 /**
@@ -74,9 +103,9 @@ import { isJsonObject } from './tiny-modules/basics/objChecker.mjs';
 /**
  * Tag group definition used to build dynamic SQL clauses for tag filtering.
  *
- * @template {SqlTableConfig<string, string, string, string>} C
+ * @template {SqlTableConfig} C
  * @typedef {Object} TagCriteria - Tag group definition to build the clause from.
- * @property {ColumnNames<C> | string} [column] - SQL column name for tag data (defaults to `this.getColumnName()`).
+ * @property {ColumnExpression<C>} [column] - SQL column name for tag data (defaults to `this.getColumnName()`).
  * @property {string} [tableName] - Optional table name used (defaults to `this.defaultTableName`).
  * @property {{table: string, idColumn: string, tagIdColumn: string}} [tagLookup] - With itemIdColumn, join the mapping's tagIdColumn to the tag table's idColumn and match column there.
  * @property {string} [itemIdColumn] - Match one tag per row by this item key in tableName.
@@ -97,14 +126,15 @@ import { isJsonObject } from './tiny-modules/basics/objChecker.mjs';
 /**
  * Represents a flexible select query input, allowing for different forms.
  *
- * @template {SqlTableConfig<string, string, string, string>} C
+ * @template {SqlTableConfig} C
  * @typedef {(
  *   '*' |
  *   ColumnNames<C> |
- *   (ColumnNames<C> | string)[] |
+ *   readonly [ColumnExpression<C>, ...ColumnExpression<C>[]] |
+ *   readonly ColumnExpression<C>[] |
  *   {
  *     aliases?: Partial<Record<ColumnNames<C>, string>> & Record<string, string>;
- *     values?: (ColumnNames<C> | string)[];
+ *     values?: ColumnExpression<C>[];
  *     boost?: {
  *       alias?: string;
  *       value?: BoostValue<C>[];
@@ -134,7 +164,7 @@ import { isJsonObject } from './tiny-modules/basics/objChecker.mjs';
 /**
  * Represents conditions used in a SQL WHERE clause.
  *
- * @template {SqlTableConfig<string, string, string, string>} C
+ * @template {SqlTableConfig} C
  * @typedef {Object} WhereConditions
  * @property {'OR'|'AND'|'or'|'and'} [group] - Logical operator to combine conditions (`AND`/`OR`). Case-insensitive.
  *                                             Only used when `conditions` is provided.
@@ -147,7 +177,7 @@ import { isJsonObject } from './tiny-modules/basics/objChecker.mjs';
  * @property {string|null|undefined} [valType] - Custom function for value transformation (e.g., for SOUNDEX).
  * @property {'left'|'right'|null|undefined} [lPos] - Logical position indicator (e.g., 'left', 'right') for chaining.
  * @property {string|null|undefined} [newOp] - Replacement operator, used to override the main one.
- * @property {ColumnNames<C> | string} [column] - Name of the column to apply the condition on.
+ * @property {ColumnExpression<C>} [column] - Name of the column to apply the condition on.
  */
 
 /**
@@ -184,15 +214,15 @@ import { isJsonObject } from './tiny-modules/basics/objChecker.mjs';
  * This structure allows dynamic grouping of multiple WHERE conditions
  * (useful for advanced filters, tag clauses, or scoped searches).
  *
- * @template {SqlTableConfig<string, string, string, string>} C
+ * @template {SqlTableConfig} C
  * @typedef {WhereConditions<C> | Partial<Record<ColumnNames<C>, WhereConditions<C>>> | Record<string, WhereConditions<C>>} QueryGroup
  */
 
 /**
  * Represents a boosting rule for weighted query ranking.
- * @template {SqlTableConfig<string, string, string, string>} C
+ * @template {SqlTableConfig} C
  * @typedef {Object} BoostValue
- * @property {ColumnNames<C>[] | string[]} [columns] - List of columns to apply the boost on.
+ * @property {ColumnExpression<C>[]} [columns] - List of columns to apply the boost on.
  * @property {''|'LIKE'|'ILIKE'|'IN'|'='|'!='|'>'|'<'} [operator=''] - Operator used in the condition (e.g., '=', 'LIKE').
  * @property {string|string[]} [value] - Value to match in the condition.
  * @property {boolean} [array=false] - When true, performs matching using `json_each()` for JSON/ARRAY columns instead of text comparison.
@@ -209,15 +239,15 @@ import { isJsonObject } from './tiny-modules/basics/objChecker.mjs';
  */
 
 /**
- * @template {SqlTableConfig<string, string, string, string>} C
+ * @template {SqlTableConfig} C
  * @typedef {Object} TableSettings
- * @property {string} [name]
+ * @property {string} name
  * @property {SelectQuery<C>} [select='*'] - SELECT clause configuration. Can be simplified; complex expressions are auto-formatted.
  * @property {string|null} [join=null] - Optional JOIN table name.
  * @property {string|null} [joinCompare='t.key = j.key'] - Condition used to match JOIN tables.
  * @property {string|null} [order=null] - Optional ORDER BY clause.
- * @property {string} [id='key'] - Primary key column name.
- * @property {string|null} [subId=null] - Optional secondary key column name.
+ * @property {ColumnExpression<C>} [id='key'] - Primary key column name.
+ * @property {ColumnExpression<C>|null} [subId=null] - Optional secondary key column name.
  */
 
 /**
@@ -237,7 +267,7 @@ import { isJsonObject } from './tiny-modules/basics/objChecker.mjs';
  * A function that takes a WhereConditions object and returns a modified WhereConditions object.
  * Typically used to append or transform SQL WHERE clauses.
  *
- * @template {SqlTableConfig<string, string, string, string>} C
+ * @template {SqlTableConfig} C
  * @typedef {(conditions: WhereConditions<C>) => WhereConditions<C>} WhereConditionsFunc
  */
 
@@ -245,20 +275,15 @@ import { isJsonObject } from './tiny-modules/basics/objChecker.mjs';
  * A map of condition identifiers to their associated transformation functions.
  * Each key represents a named SQL condition function.
  *
- * @template {SqlTableConfig<string, string, string, string>} C
+ * @template {SqlTableConfig} C
  * @typedef {Record<string, WhereConditionsFunc<C>>} SqlConditions
  */
 
 /**
- * TinySQLQuery is a queries operating system developed to operate in a specific table.
- * @template {string} Item1
- * @template {string} Item2
- * @template {string} Item3
- * @template {string} Item4
+ * Queries a single table, preserving each column's SQL type and options.
+ * @template {SqlTableConfig} const Config
  */
 class PuddySqlQuery {
-  /** @typedef {SqlTableConfig<Item1, Item2, Item3, Item4>} Config */
-
   /** @type {SqlConditions<Config>} */
   #conditions = {};
 
@@ -320,7 +345,7 @@ class PuddySqlQuery {
    * This function ensures safe fallback values and formats the SELECT clause.
    * @param {Object} config - The configuration object for the table.
    * @param {Config} config.columns - An array of column definitions.
-   * @param {TableSettings<Config>} [config.settings={}] - Partial database settings to apply.
+   * @param {TableSettings<Config>} config.settings - Table name and optional query settings.
    * @param {PuddySqlEngine} [config.db] - PuddySql Instance.
    * Each column is defined by an array containing the column name, type, and optional configurations.
    */
@@ -1052,7 +1077,7 @@ class PuddySqlQuery {
 
   /**
    * Updates the table by adding, removing, modifying or renaming columns.
-   * @param {SqlTableConfig<string, string, string, string>} changes - An array of changes to be made to the table.
+   * @param {SqlTableConfig} changes - An array of changes to be made to the table.
    * Each change is defined by an array, where:
    *   - To add a column: ['ADD', 'columnName', 'columnType', 'columnOptions']
    *   - To remove a column: ['REMOVE', 'columnName']
@@ -1558,7 +1583,7 @@ class PuddySqlQuery {
   /**
    * Applies type-specific escaping to a single value based on the table's column definition.
    * @param {any} v - The raw value to be escaped.
-   * @param {ColumnNames<Config>|string} name - The exact column name associated with the value.
+   * @param {ColumnExpression<Config>} name - The exact column name associated with the value.
    *
    * @returns {any} The escaped value if a valid type and handler exist; otherwise, the original value.
    */
@@ -2404,19 +2429,7 @@ class PuddySqlQuery {
    * Supports complex logical groupings (AND/OR), flat condition style, custom ordering, and single or multiple joins.
    * Pagination can be enabled using `perPage`, and additional settings like `order`, `join`, and `limit` can be passed inside `searchData`.
    *
-   * @param {Object} [searchData={}] - Main search configuration.
-   * @param {QueryGroup<Config>} [searchData.q={}] - Nested criteria object.
-   *        Can be a flat object style or grouped with `{ group: 'AND'|'OR', conditions: [...] }`.
-   * @param {TagCriteria<Config>[]|TagCriteria<Config>|null} [searchData.tagsQ] - One or multiple tag criteria groups.
-   * @param {string[]} [searchData.tagsOpsQ] - Optional logical operators between tag groups (e.g., ['AND', 'OR']).
-   * @param {SelectQuery<Config>} [searchData.select='*'] - Defines which columns or expressions should be selected in the query.
-   * @param {number|null} [searchData.perPage=null] - Number of results per page. If set, pagination is applied.
-   * @param {boolean} [searchData.isFlatTags=false] - Use the parseWhereFlat mode to tags.
-   * @param {number} [searchData.page=1] - Page number to retrieve when `perPage` is used.
-   * @param {string} [searchData.order] - Custom `ORDER BY` clause (e.g. `'created_at DESC'`).
-   * @param {string|JoinObj|JoinObj[]} [searchData.join] - A string for single join or array of objects for multiple joins.
-   *        Each object should contain `{ table: 'name', compare: 'ON clause' }`.
-   * @param {number} [searchData.limit] - Max number of results to return (ignored when `perPage` is used).
+   * @param {SearchOptions<Config>} [searchData={}] - Filters, selection and pagination.
    * @returns {{ query: string; perPage: number | null; values: any[]; page: number; }}
    * @example
    * // Flat search:
@@ -2557,24 +2570,27 @@ class PuddySqlQuery {
   }
 
   /**
-   * Perform a filtered search with advanced nested criteria, pagination, and customizable settings.
-   *
-   * Supports complex logical groupings (AND/OR), flat condition style, custom ordering, and single or multiple joins.
-   * Pagination can be enabled using `perPage`, and additional settings like `order`, `join`, and `limit` can be passed inside `searchData`.
-   *
-   * @param {Object} [searchData={}] - Main search configuration.
-   * @param {QueryGroup<Config>} [searchData.q={}] - Nested criteria object.
-   *        Can be a flat object style or grouped with `{ group: 'AND'|'OR', conditions: [...] }`.
-   * @param {TagCriteria<Config>[]|TagCriteria<Config>|null} [searchData.tagsQ] - One or multiple tag criteria groups.
-   * @param {string[]} [searchData.tagsOpsQ] - Optional logical operators between tag groups (e.g., ['AND', 'OR']).
-   * @param {SelectQuery<Config>} [searchData.select='*'] - Defines which columns or expressions should be selected in the query.
-   * @param {number|null} [searchData.perPage=null] - Number of results per page. If set, pagination is applied.
-   * @param {number} [searchData.page=1] - Page number to retrieve when `perPage` is used.
-   * @param {string} [searchData.order] - Custom `ORDER BY` clause (e.g. `'created_at DESC'`).
-   * @param {string|JoinObj|JoinObj[]} [searchData.join] - A string for single join or array of objects for multiple joins.
-   *        Each object should contain `{ table: 'name', compare: 'ON clause' }`.
-   * @param {number} [searchData.limit] - Max number of results to return (ignored when `perPage` is used).
-   * @returns {Promise<PartialRow<Config>[]|PaginationResult<PartialRow<Config>>>} - Result rows matching the query.
+   * @template {SelectQuery<Config>} [S='*']
+   * @overload
+   * @param {SearchOptions<Config, S> & {perPage: number}} searchData
+   * @returns {Promise<PaginationResult<SearchRow<Config, S>>>}
+   */
+  /**
+   * @template {SelectQuery<Config>} [S='*']
+   * @overload
+   * @param {SearchOptions<Config, S> & {perPage?: null}} [searchData]
+   * @returns {Promise<SearchRow<Config, S>[]>}
+   */
+  /**
+   * @template {SelectQuery<Config>} [S='*']
+   * @overload
+   * @param {SearchOptions<Config, S>} [searchData]
+   * @returns {Promise<SearchRow<Config, S>[] | PaginationResult<SearchRow<Config, S>>>}
+   */
+  /**
+   * Search matching rows. A positive perPage wraps the rows in a pagination result.
+   * @param {SearchOptions<Config>} [searchData={}] - Filters, selection and pagination.
+   * @returns {Promise<object[] | PaginationResult<object>>}
    */
   async search(searchData = {}) {
     const { query, values, perPage, page } = this._searchQuery(searchData);
