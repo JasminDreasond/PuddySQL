@@ -408,6 +408,29 @@ its key differs from `id`. Existing flat comparisons remain row-based when
 
 ---
 
+## Tags in a separate lookup table
+
+For a many-to-many schema like Philomena's, query the items table (`images`)
+and join the mapping table (`image_taggings`) to the tag dictionary (`tags`).
+
+```js
+const imageTagMapping = {
+  tableName: 'image_taggings',
+  itemIdColumn: 'image_id',
+  tagLookup: { table: 'tags', idColumn: 'id', tagIdColumn: 'tag_id' },
+  column: 'name',
+};
+const tagsQ = { ...imageTagMapping, include: ['safe', 'tiny_cat', '!spoiler'] };
+const rows = await images.search({ tagsQ });
+const first = await images.find({ tagCriteria: tagsQ, perPage: 20 });
+```
+
+This matches `images.id = image_taggings.image_id` and
+`image_taggings.tag_id = tags.id`, then compares `tags.name` using the
+existing tag filters. All table and column names are configurable.
+
+---
+
 ## 💖 Special Thanks
 
 Deep gratitude to the **Derpibooru** project for the inspiration, structure, and creativity  

@@ -78,6 +78,7 @@ import { isJsonObject } from './tiny-modules/basics/objChecker.mjs';
  * @typedef {Object} TagCriteria - Tag group definition to build the clause from.
  * @property {ColumnNames<C> | string} [column] - SQL column name for tag data (defaults to `this.getColumnName()`).
  * @property {string} [tableName] - Optional table name used (defaults to `this.defaultTableName`).
+ * @property {{table: string, idColumn: string, tagIdColumn: string}} [tagLookup] - With itemIdColumn, join the mapping's tagIdColumn to the tag table's idColumn and match column there.
  * @property {string} [itemIdColumn] - Match one tag per row by this item key in tableName.
  * @property {string} [outerIdColumn] - Key on the outer table (defaults to its configured ID).
  * @property {boolean} [allowWildcards] - Whether wildcards are allowed in matching.

@@ -14,6 +14,13 @@ const colorJsonSafe = new ColorSafeStringify();
 const colorSafeStringify = (json, space = 0) =>
   colorJsonSafe.colorize(stringify(json, null, space));
 
+const imageTagMapping = {
+  tableName: 'image_taggings',
+  itemIdColumn: 'image_id',
+  tagLookup: { table: 'tags', idColumn: 'id', tagIdColumn: 'tag_id' },
+  column: 'name',
+};
+
 if (!process.argv.includes('--regressions-only')) {
   const { default: PuddySql } = await import('../dist/index.mjs');
   const { default: PuddySqlEvents } = await import('../dist/PuddySqlEvents.mjs');
@@ -357,6 +364,11 @@ if (!process.argv.includes('--regressions-only')) {
   console.log('Matching posts:', expression);
   console.table(mappedMatches);
   assert.deepEqual(mappedMatches.map((post) => post.id), ['a1']);
+
+  console.log('\n🏷️ Philomena: images → image_taggings → tags');
+  const images = await philomenaExample(db);
+  const tagsQ = { ...imageTagMapping, include: ['safe', 'tiny_cat', '!spoiler'] };
+  console.table(await images.search({ tagsQ }));
 
   const tagManager = tagTable.getTagEditor('tags');
   tagManager.addSpecialQuery({
@@ -707,4 +719,33 @@ test('tag mappings match whole items across rows in search and find', async (t) 
   assert.match(tags._parseWhereFlat(exclude, cache), /= \$2.*NOT EXISTS.*LIKE \$3/);
   assert.deepEqual(cache.values, [42, 'red', 'bl%']);
   assert.throws(() => tags._parseWhere({ ...tagsQ, tableName: 'invalid name' }), /identifier/);
+});
+
+// Minimal SQLite fixture with the same lookup keys as Philomena.
+async function philomenaExample(db) {
+  const images = await db.initTable({ name: 'images', id: 'id', order: 'id ASC' }, [
+    ['id', 'INTEGER', 'PRIMARY KEY'],
+  ]);
+  await db.run('CREATE TABLE tags (id INTEGER PRIMARY KEY, name TEXT UNIQUE)');
+  await db.run('CREATE TABLE image_taggings (image_id BIGINT, tag_id BIGINT, PRIMARY KEY (image_id, tag_id))');
+  await db.run('INSERT INTO images VALUES (1), (2), (3), (4)');
+  await db.run(`INSERT INTO tags VALUES
+    (10, 'safe'), (11, 'tiny_cat'), (12, 'spoiler'), (14, 'tiny cat')`);
+  await db.run(`INSERT INTO image_taggings VALUES
+    (1, 10), (1, 11), (2, 10), (2, 11), (2, 12), (3, 10), (3, 14)`);
+  return images;
+}
+
+test('tag lookup joins image and tag IDs without changing tag names', async (t) => {
+  const images = await philomenaExample(await sqlite(t));
+  const tagsQ = { ...imageTagMapping, include: ['safe', 'tiny_cat', '!spoiler'] };
+  assert.deepEqual(await images.search({ tagsQ }), [{ id: 1 }]);
+  const result = await images.find({
+    perPage: 1,
+    q: { column: 'id', operator: '>', value: 1 },
+    tagCriteria: { ...imageTagMapping, include: ['tiny_cat', 'safe'] },
+  });
+  assert.equal(result.item.id, 2);
+  assert.equal(result.total, 1);
+  assert.deepEqual(await images.search({ tagsQ: { ...imageTagMapping, include: ['!safe'] } }), [{ id: 4 }]);
 });

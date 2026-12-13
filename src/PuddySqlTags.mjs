@@ -455,12 +455,19 @@ class PuddySqlTags {
     const createQuery = (not, param, useLike = false) => {
       if (group.itemIdColumn !== undefined) {
         const outerId = group.outerIdColumn ?? 'id';
-        for (const name of [tagsTable, tagsColumn, group.itemIdColumn, outerId]) {
+        const lookup = group.tagLookup;
+        const names = [tagsTable, tagsColumn, group.itemIdColumn, outerId];
+        if (lookup) names.push(lookup.table, lookup.idColumn, lookup.tagIdColumn);
+        for (const name of names) {
           if (typeof name !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(name))
             throw new TypeError('Expected a simple SQL identifier for the tag mapping');
         }
         const match = useLike ? `LIKE ${param} ESCAPE '\\'` : `= ${param}`;
-        return `${not ? 'NOT ' : ''}EXISTS (SELECT 1 FROM ${tagsTable} m WHERE m.${group.itemIdColumn} = t.${outerId} AND m.${tagsColumn} ${match})`;
+        const join = lookup
+          ? ` JOIN ${lookup.table} tag ON tag.${lookup.idColumn} = m.${lookup.tagIdColumn}`
+          : '';
+        const source = lookup ? 'tag' : 'm';
+        return `${not ? 'NOT ' : ''}EXISTS (SELECT 1 FROM ${tagsTable} m${join} WHERE m.${group.itemIdColumn} = t.${outerId} AND ${source}.${tagsColumn} ${match})`;
       }
       // Sqlite3
       if (!this.#isPgMode) {
