@@ -289,7 +289,7 @@ class PuddySqlQuery {
   /** @type {Record<string, PuddySqlTags>} */
   #tagColumns = {};
 
-  /** @type {Config} */
+  /** @type {string[][]} */
   #columns;
 
   /** @type {string} */
@@ -305,7 +305,7 @@ class PuddySqlQuery {
 
   /** @returns {Config} */
   get columns() {
-    return structuredClone(this.#columns);
+    return /** @type {Config} */ (/** @type {unknown} */ (structuredClone(this.#columns)));
   }
 
   /**
@@ -453,7 +453,7 @@ class PuddySqlQuery {
       }
     }
 
-    this.#columns = columns;
+    this.#columns = columns.map((column) => [...column]);
     // Predefined condition operator mappings used in searches
     this.addCondition('LIKE', (condition) => ({
       operator: 'LIKE',
@@ -1076,17 +1076,22 @@ class PuddySqlQuery {
       if (typeof action !== 'string')
         throw new TypeError(`Action type must be a string. Got: ${typeof action}`);
 
+      const postgres = this.#db.getSqlEngine() === 'postgre';
+      const column = this.#columns.find(([name]) => name === args[0]);
       switch (action.toUpperCase()) {
         case 'ADD': {
           const [colName, colType, colOptions = ''] = args;
           if (typeof colName !== 'string' || typeof colType !== 'string')
             throw new Error(`Invalid parameters for ADD: ${JSON.stringify(args)}`);
 
-          const query = `ALTER TABLE ${tableName} ADD COLUMN ${colName} ${colType} ${colOptions}`;
-          try {
-            await this.#db.run(query, undefined, 'updateTable - ADD');
-          } catch (err) {
-            console.error('[sql] [updateTable - ADD] Error adding column:', err);
+          const type = colType.toUpperCase();
+          const query = `ALTER TABLE ${tableName} ADD COLUMN ${colName} ${type === 'TAGS' ? 'JSON' : colType} ${colOptions}`;
+          await this.#db.run(query, undefined, 'updateTable - ADD');
+          this.#columns.push([colName, colType, ...args.slice(2)]);
+          this.#table[colName] = { type, options: colOptions.toUpperCase() };
+          if (type === 'TAGS') {
+            this.#tagColumns[colName] = new PuddySqlTags(colName);
+            this.#tagColumns[colName].setIsPgMode(postgres);
           }
           break;
         }
@@ -1096,12 +1101,11 @@ class PuddySqlQuery {
           if (typeof colName !== 'string')
             throw new Error(`Invalid parameters for REMOVE: ${JSON.stringify(args)}`);
 
-          const query = `ALTER TABLE ${tableName} DROP COLUMN IF EXISTS ${colName}`;
-          try {
-            await this.#db.run(query, undefined, 'updateTable - REMOVE');
-          } catch (err) {
-            console.error('[sql] [updateTable - REMOVE] Error removing column:', err);
-          }
+          const query = `ALTER TABLE ${tableName} DROP COLUMN ${postgres ? 'IF EXISTS ' : ''}${colName}`;
+          await this.#db.run(query, undefined, 'updateTable - REMOVE');
+          this.#columns = this.#columns.filter((item) => item !== column);
+          delete this.#table[colName];
+          delete this.#tagColumns[colName];
           break;
         }
 
@@ -1114,13 +1118,19 @@ class PuddySqlQuery {
           )
             throw new Error(`Invalid parameters for MODIFY: ${JSON.stringify(args)}`);
 
-          const query = `ALTER TABLE ${tableName} ALTER COLUMN ${colName} TYPE ${newType}${
+          const query = `ALTER TABLE ${tableName} ALTER COLUMN ${colName} TYPE ${newType.toUpperCase() === 'TAGS' ? 'JSON' : newType}${
             newOptions ? `, ALTER COLUMN ${colName} SET ${newOptions}` : ''
           }`;
-          try {
-            await this.#db.run(query, undefined, 'updateTable - MODIFY');
-          } catch (err) {
-            console.error('[sql] [updateTable - MODIFY] Error modifying column:', err);
+          await this.#db.run(query, undefined, 'updateTable - MODIFY');
+          if (column) {
+            column[1] = newType;
+            if (newOptions !== undefined) column[2] = newOptions;
+            const type = newType.toUpperCase();
+            this.#table[colName] = { type, options: column[2]?.toUpperCase() ?? null };
+            if (type === 'TAGS') {
+              this.#tagColumns[colName] ??= new PuddySqlTags(colName);
+              this.#tagColumns[colName].setIsPgMode(postgres);
+            } else delete this.#tagColumns[colName];
           }
           break;
         }
@@ -1131,10 +1141,18 @@ class PuddySqlQuery {
             throw new Error(`Invalid parameters for RENAME: ${JSON.stringify(args)}`);
 
           const query = `ALTER TABLE ${tableName} RENAME COLUMN ${oldName} TO ${newName}`;
-          try {
-            await this.#db.run(query, undefined, 'updateTable - RENAME');
-          } catch (err) {
-            console.error('[sql] [updateTable - RENAME] Error renaming column:', err);
+          await this.#db.run(query, undefined, 'updateTable - RENAME');
+          if (column) {
+            column[0] = newName;
+            this.#table[newName] = this.#table[oldName];
+            delete this.#table[oldName];
+            if (this.#tagColumns[oldName]) {
+              this.#tagColumns[newName] = this.#tagColumns[oldName];
+              this.#tagColumns[newName].setColumnName(newName);
+              delete this.#tagColumns[oldName];
+            }
+            if (this.#settings.id === oldName) this.#settings.id = newName;
+            if (this.#settings.subId === oldName) this.#settings.subId = newName;
           }
           break;
         }
@@ -1489,12 +1507,12 @@ class PuddySqlQuery {
         ? true
         : false;
     const params = [id];
-    const query = `SELECT COUNT(*) FROM ${this.#settings.name} WHERE ${this.#settings.id} = $1${useSub ? ` AND ${this.#settings.subId} = $2` : ''} LIMIT 1`;
+    const query = `SELECT 1 AS present FROM ${this.#settings.name} WHERE ${this.#settings.id} = $1${useSub ? ` AND ${this.#settings.subId} = $2` : ''} LIMIT 1`;
     // @ts-ignore
     if (useSub) params.push(subId);
 
     const result = await this.#db.get(query, params, 'has');
-    return isJsonObject(result) && result['COUNT(*)'] === 1 ? true : false;
+    return result != null;
   }
 
   /**
@@ -1935,17 +1953,13 @@ class PuddySqlQuery {
       ? await this.#db.get(countQuery, params, `pagination-${queryName}`)
       : { total: 0 };
 
-    const total = isJsonObject(countResult)
-      ? typeof countResult.total === 'number' &&
-        !Number.isNaN(countResult.total) &&
-        Number.isFinite(countResult.total) &&
-        countResult.total >= 0
-        ? countResult.total
-        : 0
-      : 0;
+    const count = Number(countResult?.total);
+    const total = Number.isSafeInteger(count) && count >= 0 ? count : 0;
 
-    // Fetch paginated items
-    const paginatedQuery = `${query} LIMIT ? OFFSET ?`;
+    const paginatedQuery =
+      this.#db.getSqlEngine() === 'postgre'
+        ? `${query} LIMIT $${params.length + 1} OFFSET $${params.length + 2}`
+        : `${query} LIMIT ? OFFSET ?`;
     const items = !isZero
       ? await this.#db.all(paginatedQuery, [...params, perPage, offset], `pagination-${queryName}`)
       : [];
@@ -2031,7 +2045,7 @@ class PuddySqlQuery {
           const selected = cond.operator.toUpperCase();
           if (typeof this.#conditions[selected] === 'function') {
             // @ts-ignore
-            const result = this.#conditions[selected](cond);
+            const result = this.#conditions[selected]({ ...cond, column: newCol });
             if (typeof result.operator === 'string') operator = result.operator;
             if (typeof result.value !== 'undefined') value = result.value;
             if (typeof result.column === 'string') col = result.column;
@@ -2041,7 +2055,7 @@ class PuddySqlQuery {
 
         if (!Array.isArray(pCache.values)) throw new Error('Invalid pCache values');
         pCache.values.push(value);
-        return `(${col} ${operator} $${getParamResult(valType)})`;
+        return `(${col} ${operator} ${getParamResult(valType)})`;
       });
       return innerConditions.join(` ${logic} `);
     }
@@ -2223,7 +2237,7 @@ class PuddySqlQuery {
       ? searchData.tagCriteriaOps
       : [];
 
-    const selectValue = searchData.select ?? '*';
+    const selectValue = searchData.select === undefined ? '*' : searchData.select;
     const perPage = searchData.perPage ?? null;
     const order = searchData.order ?? this.#settings.order;
     const joinConfig = searchData.join ?? null;
@@ -2266,12 +2280,8 @@ class PuddySqlQuery {
 
     /** @type {Pcache} */
     const pCache = { index: 1, values: [] };
+    const conditions = this._parseWhere(pCache, criteria);
     const whereParts = [];
-
-    // Apply base criteria
-    if (Object.keys(criteria).length) {
-      whereParts.push(this._parseWhere(pCache, criteria));
-    }
 
     // Apply tagCriteria logic
     if (Array.isArray(tagCriteria)) {
@@ -2302,7 +2312,9 @@ class PuddySqlQuery {
       if (clause) whereParts.push(clause);
     }
 
-    const whereClause = whereParts.length ? `WHERE ${whereParts.join(' ')}` : '';
+    const tags = whereParts.join(' ');
+    const predicate = conditions && tags ? `(${conditions}) AND (${tags})` : conditions || tags;
+    const whereClause = predicate ? `WHERE ${predicate}` : '';
     const orderClause = order ? `ORDER BY ${order}` : '';
 
     // Avoid selecting data if selectValue is null
@@ -2485,11 +2497,8 @@ class PuddySqlQuery {
     const pCache = { index: 1, values: [] };
 
     // Where
+    const conditions = this._parseWhere(pCache, criteria);
     const whereParts = [];
-
-    if (Object.keys(criteria).length) {
-      whereParts.push(this._parseWhere(pCache, criteria));
-    }
 
     if (Array.isArray(tagCriteria)) {
       const operators = Array.isArray(tagCriteriaOps) ? tagCriteriaOps : [];
@@ -2516,7 +2525,9 @@ class PuddySqlQuery {
       if (clause) whereParts.push(clause);
     }
 
-    const whereClause = whereParts.length ? `WHERE ${whereParts.join(' ')}` : '';
+    const tags = whereParts.join(' ');
+    const predicate = conditions && tags ? `(${conditions}) AND (${tags})` : conditions || tags;
+    const whereClause = predicate ? `WHERE ${predicate}` : '';
     const { values } = pCache;
     if (!Array.isArray(values)) throw new Error('Invalid pCache.values');
 

@@ -177,6 +177,7 @@ class PuddySqlTags {
     if (this.hasTagInput(key)) {
       // Delete the tag input if it exists
       delete this.#tagInputs[key];
+      return;
     }
     throw new Error(`Tag input key '${key}' does not exist.`);
   }
@@ -254,8 +255,7 @@ class PuddySqlTags {
    */
   hasSpecialQuery(title) {
     if (typeof title !== 'string') throw new TypeError('title must be a string');
-    if (this.#specialQueries.findIndex((item) => item.title === title)) return true;
-    return false;
+    return this.#specialQueries.some((item) => item.title === title);
   }
 
   /**

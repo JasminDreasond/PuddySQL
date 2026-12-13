@@ -1,3 +1,13 @@
+// Match quoted text and comments before looking for bind parameters.
+const sqlTokens =
+  /'(?:''|[^'])*'|"(?:""|[^"])*"|`(?:``|[^`])*`|--[^\r\n]*|\/\*[\s\S]*?\*\/|(\$(?:[a-z_]\w*)?\$)[\s\S]*?\1|\$(\d+)/gi;
+
+/** @param {string} query */
+export function sqlitePlaceholders(query) {
+  // SQLite treats $n as a name, while ?n binds by numeric position.
+  return query.replace(sqlTokens, (token, _, digits) => (digits ? `?${digits}` : token));
+}
+
 /**
  * Converts PostgreSQL-style SQL placeholders ($1, $2, ...) to MySQL-style placeholders (?).
  * Maintains full compatibility with repeated and unordered params.
@@ -17,7 +27,8 @@ export function convertPgToMySQLSyntax(query, params, errCallback) {
 
   /** @type {any[]} */
   const usedParams = [];
-  const transformedQuery = query.replace(/\$([0-9]+)/g, (_, numStr) => {
+  const transformedQuery = query.replace(sqlTokens, (token, _, numStr) => {
+    if (!numStr) return token;
     const index = parseInt(numStr, 10) - 1;
     if (index < 0 || index >= params.length) sendError(`Invalid parameter reference: $${numStr}`);
     usedParams.push(params[index]);
@@ -38,9 +49,9 @@ export function convertPgToMySQLSyntax(query, params, errCallback) {
  * @returns {true} Returns true if valid.
  * @throws {Error} Throws if placeholders reference missing parameters or invalid indexes.
  */
-export function validatePostgresParams(query, params, errCallback) {
+export function validatePostgresParams(query, params = [], errCallback) {
   const placeholders = new Set();
-  const matches = [...query.matchAll(/\$([0-9]+)/g)];
+  const matches = query.matchAll(sqlTokens);
 
   /** @param {string} msg */
   const sendError = (msg) => {
@@ -49,7 +60,8 @@ export function validatePostgresParams(query, params, errCallback) {
     throw err;
   };
 
-  for (const [, numStr] of matches) {
+  for (const [, , numStr] of matches) {
+    if (!numStr) continue;
     const index = parseInt(numStr, 10);
     if (index <= 0) {
       sendError(`Invalid placeholder $${index}: must be greater than 0.`);

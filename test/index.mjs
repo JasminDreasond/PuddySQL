@@ -4,19 +4,20 @@
 // ║         Powered by: PuddySQL Engine 🍮         ║
 // ╚═══════════════════════════════════════════════╝
 
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import Source from '../src/index.mjs';
 import stringify from 'safe-stable-stringify';
 import ColorSafeStringify from 'tiny-essentials/libs/color/ColorSafeStringify';
-import PuddySql from '../dist/index.mjs';
-import PuddySqlEvents from '../dist/PuddySqlEvents.mjs';
 
 const colorJsonSafe = new ColorSafeStringify();
 const colorSafeStringify = (json, space = 0) =>
   colorJsonSafe.colorize(stringify(json, null, space));
 
-// 🚀 Create SQL Engine Instance
-const db = new PuddySql.Instance();
-
-(async () => {
+if (!process.argv.includes('--regressions-only')) {
+  const { default: PuddySql } = await import('../dist/index.mjs');
+  const { default: PuddySqlEvents } = await import('../dist/PuddySqlEvents.mjs');
+  const db = new PuddySql.Instance();
   console.log('\n🔧 \x1b[1mInitializing SQLite3...\x1b[0m\n');
   await db.initSqlite3();
 
@@ -25,7 +26,6 @@ const db = new PuddySql.Instance();
   const users = await db.initTable({ name: 'users', id: 'id', order: 'id ASC' }, [
     ['id', 'INTEGER', 'PRIMARY KEY'],
     ['name', 'TEXT'],
-    ['email', 'TEXT'],
   ]);
 
   db.on(PuddySqlEvents.MigrationStarting, (v) =>
@@ -333,7 +333,7 @@ const db = new PuddySql.Instance();
 
   console.log('\n✅ \x1b[1;32mAll tag tests done.\x1b[0m');
   console.log('\n🎉 \x1b[1;32mDone. Everything looks delicious! 🍮\x1b[0m\n');
-})();
+}
 
 // await db.getTable('users').find({ perPage: 30, q: { userId: { value: 1, operator: '>' } } });
 /* await db.getTable('users').search({
@@ -359,3 +359,282 @@ const db = new PuddySql.Instance();
         2,
         1,
       ); */
+
+// Run only these source checks with node test/index.mjs --regressions-only
+async function sqlite(t) {
+  const db = new Source.Instance();
+  await db.initSqlite3();
+  t.after(() => db.destroy());
+  return db;
+}
+
+async function records(t) {
+  const db = await sqlite(t);
+  const table = await db.initTable({ name: 'records', id: 'id', order: 'id ASC' }, [
+    ['id', 'INTEGER', 'PRIMARY KEY'],
+    ['label', 'TEXT'],
+    ['tags', 'TAGS'],
+  ]);
+  await db.run(`INSERT INTO records VALUES (1, 'Alpha', '["red"]'), (2, 'Beta', '["blue"]')`);
+  return { db, table };
+}
+
+test('hasTable returns false for an unregistered name', async (t) => {
+  assert.equal((await sqlite(t)).hasTable('missing'), false);
+});
+
+test('table registry ignores inherited object properties', async (t) => {
+  assert.equal((await sqlite(t)).hasTable('constructor'), false);
+});
+
+test('PostgreSQL accepts a pool before engine selection', async (t) => {
+  const pool = new Source.pg.Pool();
+  t.after(() => pool.end());
+  const db = new Source.Instance();
+  db.setPostgre(pool);
+  assert.equal(db.getSqlEngine(), 'postgre');
+  assert.equal(db.getDb(), pool);
+});
+
+test('an externally supplied SQLite handle is available via getDb', async (t) => {
+  const owner = await sqlite(t);
+  const db = new Source.Instance();
+  db.setSqlite3(owner.getDb());
+  assert.equal(db.getDb(), owner.getDb());
+});
+
+test('rejected SQLite writes leave data unchanged', async (t) => {
+  const { db } = await records(t);
+  await assert.rejects(db.run('UPDATE records SET label = $1 WHERE id = 1', []), /references/);
+  assert.equal((await db.get('SELECT label FROM records WHERE id = 1')).label, 'Alpha');
+});
+
+test('SQLite binds numbered parameters by index even when reversed', async (t) => {
+  const db = await sqlite(t);
+  assert.deepEqual(await db.get('SELECT $2 AS second, $1 AS first', [1, 2]), {
+    first: 1,
+    second: 2,
+  });
+});
+
+test('validation skips quoted dollar amounts', () => {
+  assert.equal(Source.Utils.validatePostgresParams("SELECT '$20', $1", [1]), true);
+});
+
+test('conversion preserves dollar amounts and ignores SQL comments', () => {
+  assert.deepEqual(Source.Utils.convertPgToMySQLSyntax("SELECT '$1', $1 -- $1", [7]), {
+    query: "SELECT '$1', ? -- $1",
+    params: [7],
+  });
+});
+
+test('conversion reorders and repeats real parameters', () => {
+  assert.deepEqual(Source.Utils.convertPgToMySQLSyntax('SELECT $2, $1, $2', [1, 2]), {
+    query: 'SELECT ?, ?, ?',
+    params: [2, 1, 2],
+  });
+});
+
+test('renamed columns accept writes through the same table instance', async (t) => {
+  const { table } = await records(t);
+  await table.updateTable([['RENAME', 'label', 'title']]);
+  assert.equal(await table.update(1, { title: 'New' }), 1);
+  assert.equal((await table.get(1)).title, 'New');
+});
+
+test('failed column rename stops migration and preserves the version', async (t) => {
+  const { db, table } = await records(t);
+  db.migrator.addMigration(3, () => table.updateTable([['RENAME', 'missing', 'title']]));
+  const [migration] = await Promise.allSettled([db.startMigration(3)]);
+  const { version } = await db.get('SELECT version FROM puddy_migrations');
+  assert.deepEqual({ status: migration.status, version }, { status: 'rejected', version: 0 });
+  assert.match(migration.reason.message, /Migration to version 3 failed/);
+});
+
+test('shorthand filters generate a single numbered placeholder', async (t) => {
+  const { table } = await records(t);
+  const cache = { index: 2, values: [] };
+  assert.equal(table._parseWhere(cache, { id: { value: 1 } }), '(id = $2)');
+  assert.deepEqual(cache.values, [1]);
+});
+
+test('shorthand LOWER applies to the named column', async (t) => {
+  const { table } = await records(t);
+  const rows = await table.search({ q: { label: { operator: 'LOWER', value: 'alpha' } } });
+  assert.deepEqual(
+    rows.map((row) => row.id),
+    [1],
+  );
+});
+
+test('search intersects ordinary and tag criteria', async (t) => {
+  const { table } = await records(t);
+  const rows = await table.search({
+    q: { column: 'id', operator: '>', value: 0 },
+    tagsQ: { column: 'tags', include: ['blue'] },
+  });
+  assert.deepEqual(
+    rows.map((row) => row.id),
+    [2],
+  );
+});
+
+test('has matches any subkey when the secondary key is omitted', async (t) => {
+  const db = await sqlite(t);
+  const table = await db.initTable({ name: 'pairs', id: 'a', subId: 'b' }, [
+    ['a', 'INTEGER'],
+    ['b', 'INTEGER'],
+    ['PRIMARY KEY (a,b)'],
+  ]);
+  await db.run('INSERT INTO pairs VALUES (1,1),(1,2)');
+  assert.equal(await table.has(1, 3), false);
+  assert.equal(await table.has(1, 2), true);
+  assert.equal(await table.has(1), true);
+});
+
+test('bulk writes align reordered fields and decode tags', async (t) => {
+  const { table } = await records(t);
+  await table.set(
+    [3, 4],
+    [
+      { label: 'Gamma', tags: [] },
+      { tags: ['new'], label: 'Delta' },
+    ],
+  );
+  assert.deepEqual(await table.getAmount(1, 4), [{ id: 4, label: 'Delta', tags: ['new'] }]);
+});
+
+test('empty update filters are rejected without mutating rows', async (t) => {
+  const { table } = await records(t);
+  await assert.rejects(table.advancedUpdate({ label: 'changed' }, {}), /Empty WHERE/);
+  assert.deepEqual(
+    (await table.getAll()).map((row) => row.label),
+    ['Alpha', 'Beta'],
+  );
+});
+
+test('removing a registered tag input succeeds exactly once', () => {
+  const tags = new Source.Tags();
+  tags.addTagInput('@', 'authors', 'author');
+  tags.removeTagInput('@');
+  assert.equal(tags.hasTagInput('@'), false);
+  assert.throws(() => tags.removeTagInput('@'), /does not exist/);
+});
+
+test('first registered special query is present', () => {
+  const tags = new Source.Tags();
+  tags.addSpecialQuery({ title: 'author', parser: (value) => value });
+  assert.equal(tags.hasSpecialQuery('author'), true);
+});
+
+test('unregistered special query is absent', () => {
+  assert.equal(new Source.Tags().hasSpecialQuery('unknown'), false);
+});
+
+test('find can return pagination metadata without item data', async (t) => {
+  const { table } = await records(t);
+  const result = await table.find({ perPage: 1, select: null });
+  assert.deepEqual(result, { page: 1, pages: 2, total: 2, position: 1 });
+});
+
+test('find intersects ordinary and tag criteria', async (t) => {
+  const { table } = await records(t);
+  const result = await table.find({
+    perPage: 1,
+    q: { column: 'id', operator: '>', value: 0 },
+    tagCriteria: { column: 'tags', include: ['blue'] },
+  });
+  assert.equal(result.item.id, 2);
+});
+
+function postgresQuery() {
+  const db = new Source.Instance();
+  db.setSqlEngine('postgre');
+  const table = new Source.Query({
+    db,
+    settings: { name: 'records', id: 'id' },
+    columns: [['id', 'INTEGER', 'PRIMARY KEY']],
+  });
+  return { db, table };
+}
+
+test('PostgreSQL pagination continues numbering after filter parameters', async () => {
+  const { db, table } = postgresQuery();
+  db.get = async () => ({ total: 3 });
+  db.all = async (query, params) => {
+    assert.match(query, /LIMIT \$2 OFFSET \$3/i);
+    assert.deepEqual(params, [10, 2, 2]);
+    return [];
+  };
+  await table.execPagination('SELECT id FROM records WHERE id > $1', [10], 2, 2);
+});
+
+test('PostgreSQL pagination accepts string counts', async () => {
+  const { db, table } = postgresQuery();
+  db.get = async () => ({ total: '3' });
+  db.all = async () => [];
+  const result = await table.execPagination('SELECT id FROM records', [], 2, 1);
+  assert.equal(result.totalItems, 3);
+  assert.equal(result.totalPages, 2);
+});
+
+for (const method of ['get', 'all']) {
+  test(`SQLite ${method} validates before executing a write with RETURNING`, async (t) => {
+    const { db } = await records(t);
+    await assert.rejects(
+      db[method]('UPDATE records SET label = $1 RETURNING id', []),
+      /references/,
+    );
+    assert.equal((await db.get('SELECT COUNT(label) AS n FROM records')).n, 2);
+  });
+}
+
+test('SQLite combines repeated numbered parameters with pagination', async (t) => {
+  const { table } = await records(t);
+  const result = await table.execPagination(
+    'SELECT id FROM records WHERE id <= $2 AND id >= $1 AND $1 > 0 ORDER BY id',
+    [1, 2],
+    1,
+    2,
+  );
+  assert.deepEqual(result, { items: [{ id: 2 }], totalItems: 2, totalPages: 2 });
+});
+
+test('a new tag column keeps its editor across rename and is removed from metadata on drop', async (t) => {
+  const { table } = await records(t);
+  await table.updateTable([['ADD', 'topics', 'TAGS']]);
+  const editor = table.getTagEditor('topics');
+  await table.updateTable([['RENAME', 'topics', 'subjects']]);
+  assert.equal(table.getTagEditor('subjects'), editor);
+  assert.equal(editor.getColumnName(), 'subjects');
+  await table.update(1, { subjects: ['art'] });
+  assert.deepEqual((await table.get(1)).subjects, ['art']);
+  await table.updateTable([['REMOVE', 'subjects']]);
+  assert.equal(table.hasTagEditor('subjects'), false);
+  assert.equal(
+    table.columns.some(([name]) => name === 'subjects'),
+    false,
+  );
+  await assert.rejects(table.update(1, { subjects: [] }), /does not exist/);
+});
+
+test('PostgreSQL column metadata changes only after successful ALTER', async () => {
+  const { db, table } = postgresQuery();
+  db.run = async () => {
+    throw new Error('alter failed');
+  };
+  await assert.rejects(table.updateTable([['MODIFY', 'id', 'BIGINT']]), /alter failed/);
+  assert.equal(table.columns[0][1], 'INTEGER');
+  db.run = async () => ({});
+  await table.updateTable([['MODIFY', 'id', 'BIGINT']]);
+  assert.deepEqual(table.columns[0], ['id', 'BIGINT', 'PRIMARY KEY']);
+});
+
+test('placeholder scanning skips escaped quotes, block comments and dollar-quoted bodies', () => {
+  const sql = "SELECT 'it''s $9', /* $8 */ $body$ $7 $body$, $1";
+  assert.equal(Source.Utils.validatePostgresParams(sql, [4]), true);
+  assert.deepEqual(Source.Utils.convertPgToMySQLSyntax(sql, [4]), {
+    query: sql.replace('$1', '?'),
+    params: [4],
+  });
+});

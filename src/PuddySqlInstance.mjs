@@ -1,7 +1,7 @@
 import { open, Database } from 'sqlite';
 
 import { isJsonObject } from './tiny-modules/basics/objChecker.mjs';
-import { validatePostgresParams } from './Utils.mjs';
+import { sqlitePlaceholders, validatePostgresParams } from './Utils.mjs';
 import { pg, sqlite3 } from './Modules.mjs';
 import PuddySqlEngine from './PuddySqlEngine.mjs';
 import PuddySqlQuery from './PuddySqlQuery.mjs';
@@ -39,7 +39,7 @@ class PuddySqlInstance extends PuddySqlEngine {
   #db;
 
   /** @type {Record<string, PuddySqlQuery<any, any, any, any>>} */
-  #tables = {};
+  #tables = Object.create(null);
   /** @type {PuddySqlMigrator<this>} */
   #migrator;
   #debug = false;
@@ -304,7 +304,9 @@ class PuddySqlInstance extends PuddySqlEngine {
    * @returns {boolean} `true` if the table exists, `false` if it does not.
    */
   hasTable(tableName) {
-    return this.getTable(tableName) ? true : false;
+    if (typeof tableName !== 'string' || tableName.trim() === '')
+      throw new TypeError('tableName must be a non-empty string');
+    return Object.hasOwn(this.#tables, tableName);
   }
 
   /**
@@ -412,6 +414,7 @@ class PuddySqlInstance extends PuddySqlEngine {
     if (!(db instanceof Database)) throw new Error('Invalid type for db. Expected a Sqlite3.');
     if (this.isSqlEngineEmpty()) {
       this.setSqlEngine('sqlite3');
+      this.#db = db;
 
       /**
        * Checks if the given error is a connection error.
@@ -481,7 +484,8 @@ class PuddySqlInstance extends PuddySqlEngine {
        */
       this.all = async function (query, params = [], debugName = '') {
         return new Promise((resolve, reject) => {
-          validatePostgresParams(query, params, reject);
+          validatePostgresParams(query, params);
+          query = sqlitePlaceholders(query);
           const id = getId();
           sendSqlDebug(id, debugName, query, params);
           db.all(query, params)
@@ -502,7 +506,8 @@ class PuddySqlInstance extends PuddySqlEngine {
        */
       this.get = async function (query, params = [], debugName = '') {
         return new Promise((resolve, reject) => {
-          validatePostgresParams(query, params, reject);
+          validatePostgresParams(query, params);
+          query = sqlitePlaceholders(query);
           const id = getId();
           sendSqlDebug(id, debugName, query, params);
           db.get(query, params)
@@ -523,7 +528,8 @@ class PuddySqlInstance extends PuddySqlEngine {
        */
       this.run = async function (query, params, debugName = '') {
         return new Promise((resolve, reject) => {
-          validatePostgresParams(query, params, reject);
+          validatePostgresParams(query, params);
+          query = sqlitePlaceholders(query);
           const id = getId();
           sendSqlDebug(id, debugName, query, params);
           db.run(query, params)
@@ -558,7 +564,8 @@ class PuddySqlInstance extends PuddySqlEngine {
       this.setPostgre(this.#db);
 
       // Connect to the PostgreSQL database
-      await this.#db.connect();
+      const client = await this.#db.connect();
+      client.release();
     } else throw new Error('SQL has already been initialized in this instance!');
   }
 
@@ -573,8 +580,9 @@ class PuddySqlInstance extends PuddySqlEngine {
    */
   setPostgre(db) {
     if (!(db instanceof pg.Pool)) throw new Error('Invalid type for db. Expected a PostgreSQL.');
-    if (!this.getSqlEngine()) {
+    if (this.isSqlEngineEmpty()) {
       this.setSqlEngine('postgre');
+      this.#db = db;
 
       /**
        * Checks if the given error is a connection error.
