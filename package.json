@@ -1,7 +1,7 @@
 {
   "name": "puddysql",
   "description": "🍮 Powerful SQL toolkit for Node.js and browsers, built with flexibility and structure in mind. Easily manage SQLite3, SQLite WASM and PostgreSQL, advanced queries, smart tag systems, and full JSON-friendly filters.",
-  "version": "1.0.0-beta-12",
+  "version": "1.0.0-beta-14",
   "main": "./dist/index.cjs",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.mts",
