@@ -53,6 +53,20 @@
       "import": "./dist/Utils.mjs"
     }
   },
+  "funding": [
+    {
+      "type": "kofi",
+      "url": "https://ko-fi.com/jasmindreasond"
+    },
+    {
+      "type": "patreon",
+      "url": "https://patreon.com/JasminDreasond"
+    },
+    {
+      "type": "stripe",
+      "url": "https://donate.stripe.com/00w3cvc1Lgh6bhwfG3cfK05"
+    }
+  ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Tiny-Essentials/PuddySQL.git"
