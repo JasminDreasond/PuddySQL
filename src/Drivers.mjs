@@ -27,9 +27,18 @@ function optionalDriver(name, packages) {
   }
 }
 
-/** @type {ReturnType<typeof optionalDriver<typeof import('pg')>>} */
+/**
+ * @type {ReturnType<typeof optionalDriver<typeof import('pg')>>}
+ * @since — v1.0.0
+ */
 export const postgres = optionalDriver('pg', 'pg');
-/** @type {ReturnType<typeof optionalDriver<typeof import('sqlite3')>>} */
+/**
+ * @type {ReturnType<typeof optionalDriver<typeof import('sqlite3')>>}
+ * @since — v1.0.0
+ */
 export const nativeSqlite = optionalDriver('sqlite3', 'sqlite sqlite3');
-/** @type {ReturnType<typeof optionalDriver<typeof import('sqlite')>>} */
+/**
+ * @type {ReturnType<typeof optionalDriver<typeof import('sqlite')>>}
+ * @since — v1.0.0
+ */
 export const sqlite = optionalDriver('sqlite', 'sqlite sqlite3');

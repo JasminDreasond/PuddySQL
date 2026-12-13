@@ -14,6 +14,7 @@ class PuddySqlEngine extends EventEmitter {
    * Returns `true` if the SQL engine is either `null`, `undefined`, or an empty string.
    *
    * @returns {boolean} Whether the SQL engine is unset or empty.
+   * @since — v1.0.0
    */
   isSqlEngineEmpty() {
     return typeof this.#sqlEngine !== 'string' || this.#sqlEngine.trim() === '';
@@ -26,6 +27,7 @@ class PuddySqlEngine extends EventEmitter {
    *
    * @returns {string} The name of the current SQL engine.
    * @throws {Error} If the SQL engine is not defined.
+   * @since — v1.0.0
    */
   getSqlEngine() {
     if (typeof this.#sqlEngine !== 'string' || this.#sqlEngine.trim() === '')
@@ -41,6 +43,7 @@ class PuddySqlEngine extends EventEmitter {
    *
    * @param {string} engine - The SQL engine name to set (e.g., 'sqlite3' or 'postgre').
    * @throws {Error} If the SQL engine is already set or if the input is not a string.
+   * @since — v1.0.0
    */
   setSqlEngine(engine) {
     if (typeof this.#sqlEngine === 'string' && this.#sqlEngine.length > 0)
@@ -59,6 +62,7 @@ class PuddySqlEngine extends EventEmitter {
    *
    * @param {Error} err - The error message to check.
    * @returns {boolean} True if the error message matches any known connection error codes; otherwise, false.
+   * @since — v1.0.0
    */
   isConnectionError(err) {
     if (typeof err !== 'object' || err === null || Array.isArray(err))
@@ -96,6 +100,7 @@ class PuddySqlEngine extends EventEmitter {
    * Throws an error because no SQL engine was selected.
    * @param {string} method - Method name that was called.
    * @returns {never}
+   * @since — v1.0.0
    */
   #missingEngineError(method) {
     throw new Error(

@@ -21,7 +21,10 @@ export default class WasmWorkerProxy {
     worker.onmessageerror = () => this.#stop(new Error('Invalid SQLite worker response.'));
   }
 
-  /** @param {Error} error */
+  /**
+   * @param {Error} error
+   * @since — v1.0.0
+   */
   #stop(error) {
     this.#closed = true;
     this.#worker.terminate();
@@ -29,7 +32,10 @@ export default class WasmWorkerProxy {
     this.#pending.clear();
   }
 
-  /** @param {string} method @param {unknown[]} args @returns {Promise<any>} */
+  /**
+   * @param {string} method @param {unknown[]} args @returns {Promise<any>}
+   * @since — v1.0.0
+   */
   #request(method, ...args) {
     return new Promise((resolve, reject) => {
       if (this.#closed) return reject(new Error('SQLite worker is closed.'));
@@ -39,7 +45,10 @@ export default class WasmWorkerProxy {
     });
   }
 
-  /** @param {import('./SqliteTypes.mjs').WasmOptions} options */
+  /**
+   * @param {import('./SqliteTypes.mjs').WasmOptions} options
+   * @since — v1.0.0
+   */
   async open(options) {
     try {
       await this.#request('open', options);
@@ -49,19 +58,31 @@ export default class WasmWorkerProxy {
     }
   }
 
-  /** @param {string} sql @param {any[]} params */
+  /**
+   * @param {string} sql @param {any[]} params
+   * @since — v1.0.0
+   */
   all(sql, params) {
     return this.#request('all', sql, params);
   }
-  /** @param {string} sql @param {any[]} params */
+  /**
+   * @param {string} sql @param {any[]} params
+   * @since — v1.0.0
+   */
   get(sql, params) {
     return this.#request('get', sql, params);
   }
-  /** @param {string} sql @param {any[]} params */
+  /**
+   * @param {string} sql @param {any[]} params
+   * @since — v1.0.0
+   */
   run(sql, params) {
     return this.#request('run', sql, params);
   }
 
+  /**
+   * @since — v1.0.0
+   */
   async close() {
     if (this.#closed) return;
     const done = this.#request('close');

@@ -2,7 +2,10 @@
 const sqlTokens =
   /'(?:''|[^'])*'|"(?:""|[^"])*"|`(?:``|[^`])*`|--[^\r\n]*|\/\*[\s\S]*?\*\/|(\$(?:[a-z_]\w*)?\$)[\s\S]*?\1|\$(\d+)/gi;
 
-/** @param {string} query */
+/**
+ * @param {string} query
+ * @since — v1.0.0
+ */
 export function sqlitePlaceholders(query) {
   // SQLite treats $n as a name, while ?n binds by numeric position.
   return query.replace(sqlTokens, (token, _, digits) => (digits ? `?${digits}` : token));
@@ -16,6 +19,7 @@ export function sqlitePlaceholders(query) {
  * @param {any[]} params - Parameters corresponding to placeholders.
  * @param {(reason?: any) => void} [errCallback]
  * @returns {{ query: string, params: any[] }} - MySQL-compatible query and reordered parameters.
+ * @since — v1.0.0
  */
 export function convertPgToMySQLSyntax(query, params, errCallback) {
   /** @param {string} msg */
@@ -48,6 +52,7 @@ export function convertPgToMySQLSyntax(query, params, errCallback) {
  * @param {(reason?: any) => void} [errCallback]
  * @returns {true} Returns true if valid.
  * @throws {Error} Throws if placeholders reference missing parameters or invalid indexes.
+ * @since — v1.0.0
  */
 export function validatePostgresParams(query, params = [], errCallback) {
   const placeholders = new Set();

@@ -282,6 +282,7 @@ import { isJsonObject } from './tiny-modules/basics/objChecker.mjs';
 /**
  * Queries a single table, preserving each column's SQL type and options.
  * @template {SqlTableConfig} const Config
+ * @since — v1.0.0
  */
 class PuddySqlQuery {
   /** @type {SqlConditions<Config>} */
@@ -326,12 +327,16 @@ class PuddySqlQuery {
   /**
    * Safely retrieves the internal database instance.
    * @returns {PuddySqlEngine} The internal database instance.
+   * @since — v1.0.0
    */
   get db() {
     return this.#db;
   }
 
-  /** @returns {Config} */
+  /**
+   * @returns {Config}
+   * @since — v1.0.0
+   */
   get columns() {
     return /** @type {Config} */ (/** @type {unknown} */ (structuredClone(this.#columns)));
   }
@@ -546,6 +551,7 @@ class PuddySqlQuery {
    *
    * @param {string} key - The condition identifier to look up.
    * @returns {boolean} - Returns true if the condition exists, otherwise false.
+   * @since — v1.0.0
    */
   hasCondition(key) {
     if (!this.#conditions[key]) return false;
@@ -558,6 +564,7 @@ class PuddySqlQuery {
    * @param {string} key - The condition identifier to retrieve.
    * @returns {WhereConditionsFunc<Config>} - The associated condition function.
    * @throws {Error} If the condition does not exist.
+   * @since — v1.0.0
    */
   getCondition(key) {
     if (!this.hasCondition(key)) throw new Error('Condition not found: ' + key);
@@ -568,6 +575,7 @@ class PuddySqlQuery {
    * Returns a shallow copy of all registered SQL condition functions.
    *
    * @returns {SqlConditions<Config>} - An object containing all condition functions mapped by key.
+   * @since — v1.0.0
    */
   getConditions() {
     return { ...this.#conditions };
@@ -594,6 +602,7 @@ class PuddySqlQuery {
    * @throws {Error} If the key already exists in either conditions or value handlers.
    * @throws {TypeError} If conditionHandler is not a string, object with `operator`, or function.
    * @throws {TypeError} If valueHandler is provided but is not a function.
+   * @since — v1.0.0
    */
   addCondition(key, conditionHandler, valueHandler = null) {
     if (typeof key !== 'string' || key.trim() === '') {
@@ -745,6 +754,7 @@ class PuddySqlQuery {
   /**
    * @param {string} rawEngine
    * @returns {'postgres' | 'mysql' | 'sqlite' | 'unknown'}
+   * @since — v1.0.0
    */
   #normalizeEngine(rawEngine) {
     const normalized = rawEngine.trim().toLowerCase();
@@ -758,6 +768,7 @@ class PuddySqlQuery {
    * Encode a string value for a generated boost expression.
    * @param {string} value
    * @returns {string}
+   * @since — v1.0.0
    */
   #escapeLiteral(value) {
     if (typeof value !== 'string') throw new TypeError('Expected a string boost value');
@@ -873,6 +884,7 @@ class PuddySqlQuery {
    * //   WHEN score > 100 AND views < 1000 THEN 5
    * //   ELSE 0
    * // END AS relevance, id AS image_id, uploader AS user_name, created_at
+   * @since — v1.0.0
    */
   selectGenerator(input = '*') {
     // If input is a string, treat it as a custom SQL expression
@@ -1050,6 +1062,7 @@ class PuddySqlQuery {
    * @param {string} column - Column name or SQL expression.
    * @param {string} [alias] - Alias for the column (optional).
    * @returns {string} - A valid SQL expression for SELECT clause.
+   * @since — v1.0.0
    */
   parseColumn(column, alias) {
     if (typeof column !== 'string')
@@ -1128,6 +1141,7 @@ class PuddySqlQuery {
    *
    * @throws {TypeError} If `changes` is not an array of arrays.
    * @throws {Error} If any change has missing or invalid parameters.
+   * @since — v1.0.0
    */
   async updateTable(changes) {
     if (!Array.isArray(changes))
@@ -1243,6 +1257,7 @@ class PuddySqlQuery {
    *
    * @returns {Promise<boolean>} Resolves with `true` if the table was dropped, or `false` if there was an issue (other than connection errors).
    * @throws {Error} If there is an issue with the database or settings, or if the table can't be dropped.
+   * @since — v1.0.0
    */
   async dropTable() {
     return new Promise((resolve, reject) => {
@@ -1264,6 +1279,7 @@ class PuddySqlQuery {
    *
    * @throws {TypeError} If any column definition is malformed.
    * @throws {Error} If table name is not defined in settings.
+   * @since — v1.0.0
    */
   async initTable() {
     // Execute the SQL query to create the table using db.run
@@ -1276,6 +1292,7 @@ class PuddySqlQuery {
    *
    * @param {string} name - The column name to check.
    * @returns {boolean} Returns true if the column has an associated tag editor.
+   * @since — v1.0.0
    */
   hasTagEditor(name) {
     if (this.#tagColumns[name]) return true;
@@ -1289,6 +1306,7 @@ class PuddySqlQuery {
    * @param {string} name - The column name to retrieve the tag editor for.
    * @returns {PuddySqlTags} The tag editor instance.
    * @throws {Error} If the column is not associated with a tag editor.
+   * @since — v1.0.0
    */
   getTagEditor(name) {
     if (typeof name !== 'string' || name.length < 1 || !this.hasTagEditor(name))
@@ -1300,6 +1318,7 @@ class PuddySqlQuery {
    * @param {TagCriteria<Config>} group
    * @param {Pcache} cache
    * @param {boolean} flat
+   * @since — v1.0.0
    */
   #tagClause(group, cache, flat) {
     if (group.itemIdColumn !== undefined) {
@@ -1320,6 +1339,7 @@ class PuddySqlQuery {
    * Returns a shallow copy of all column-to-tag-editor mappings.
    *
    * @returns {Record<string, PuddySqlTags>} All tag editor instances mapped by column name.
+   * @since — v1.0.0
    */
   get tagColumns() {
     return { ...this.#tagColumns };
@@ -1496,6 +1516,7 @@ class PuddySqlQuery {
    *
    * @param {TableRow<Config>} result - The result row to check.
    * @returns {TableRow<Config>} The strongly-typed parsed row.
+   * @since — v1.0.0
    */
   _resultChecker(result) {
     if (!isJsonObject(result)) return result;
@@ -1519,6 +1540,7 @@ class PuddySqlQuery {
    *
    * @param {PartialRow<Config>} valueObj - The object containing values to be escaped.
    * @returns {PartialRow<Config>} The same valueObj with its values escaped according to table definitions.
+   * @since — v1.0.0
    */
   escapeValues(valueObj = {}) {
     for (const key in valueObj) {
@@ -1564,6 +1586,7 @@ class PuddySqlQuery {
    *
    * @param {FreeObj|null} result - The result object returned by the database driver.
    * @returns {number} The number of affected rows, or 0 if it can't be determined.
+   * @since — v1.0.0
    */
   getResultCount(result) {
     const sqlEngine = this.#db.getSqlEngine();
@@ -1582,6 +1605,7 @@ class PuddySqlQuery {
    * @param {string|number} id - Primary key value.
    * @param {string|number} [subId] - Optional sub-ID for composite key.
    * @returns {Promise<boolean>}
+   * @since — v1.0.0
    */
   async has(id, subId) {
     if (typeof id !== 'string' && typeof id !== 'number')
@@ -1630,6 +1654,7 @@ class PuddySqlQuery {
    * @param {ColumnExpression<Config>} name - The exact column name associated with the value.
    *
    * @returns {any} The escaped value if a valid type and handler exist; otherwise, the original value.
+   * @since — v1.0.0
    */
   escapeValuesFix(v, name) {
     const column = this.#table?.[name];
@@ -1649,6 +1674,7 @@ class PuddySqlQuery {
    * @param {PartialRow<Config>} valueObj - An object representing the columns and new values for the update.
    * @param {QueryGroup<Config>} filter - An object containing the conditions for the WHERE clause.
    * @returns {Promise<number>} Count of rows that were updated.
+   * @since — v1.0.0
    */
   async advancedUpdate(valueObj = {}, filter = {}) {
     // Validate parameters
@@ -1686,6 +1712,7 @@ class PuddySqlQuery {
    * @param {string|number} id - Primary key value.
    * @param {PartialRow<Config>} valueObj - Data to update mapped to the table schema.
    * @returns {Promise<number>} Count of rows that were updated.
+   * @since — v1.0.0
    */
   async update(id, valueObj = {}) {
     if (typeof id !== 'string' && typeof id !== 'number')
@@ -1720,6 +1747,7 @@ class PuddySqlQuery {
    * @param {TData} valueObj - A single object or an array of objects containing the data to store.
    * @param {boolean} [onlyIfNew=false] - If true, only insert if the record(s) do not already exist.
    * @returns {Promise<TData>} - Generated values will be returned, or null if nothing was generated.
+   * @since — v1.0.0
    */
   async #set(id, valueObj, onlyIfNew = false) {
     // Validate 'onlyIfNew'
@@ -1867,6 +1895,7 @@ class PuddySqlQuery {
    * @param {TData} valueObj - A single object or an array of objects containing the data to store.
    * @param {boolean} [onlyIfNew=false] - If true, only insert if the record(s) do not already exist.
    * @returns {Promise<TData>} - Generated values will be returned, or null if nothing was generated.
+   * @since — v1.0.0
    */
   set(id, valueObj, onlyIfNew) {
     return this.#set(id, valueObj, onlyIfNew);
@@ -1878,6 +1907,7 @@ class PuddySqlQuery {
    * @template {PartialRow<Config> | PartialRow<Config>[]} TData
    * @param {TData} valueObj - A single object or an array of objects containing the data to store.
    * @returns {Promise<TData>} - Generated values will be returned, or null if nothing was generated.
+   * @since — v1.0.0
    */
   add(valueObj) {
     return this.#set(null, valueObj, true);
@@ -1889,6 +1919,7 @@ class PuddySqlQuery {
    * @param {string|number} id - Primary key value.
    * @param {string|number} [subId] - Optional sub-ID for composite key.
    * @returns {Promise<TableRow<Config>|null>} The typed row matching the database schema.
+   * @since — v1.0.0
    */
   async get(id, subId) {
     if (typeof id !== 'string' && typeof id !== 'number')
@@ -1918,6 +1949,7 @@ class PuddySqlQuery {
    *
    * @param {QueryGroup<Config>} filter - An object containing the conditions for the WHERE clause.
    * @returns {Promise<number>} Number of rows deleted.
+   * @since — v1.0.0
    */
   async advancedDelete(filter = {}) {
     if (!isJsonObject(filter)) {
@@ -1939,6 +1971,7 @@ class PuddySqlQuery {
    * @param {string|number} id - Primary key value.
    * @param {string|number} [subId] - Optional sub-ID for composite key.
    * @returns {Promise<number>} Count of rows were updated.
+   * @since — v1.0.0
    */
   async delete(id, subId) {
     if (typeof id !== 'string' && typeof id !== 'number')
@@ -1967,6 +2000,7 @@ class PuddySqlQuery {
    * @param {string|number|null} [filterId=null] - Optional ID to filter by.
    * @param {SelectQuery<Config>} [selectValue='*'] - Defines which columns or expressions should be selected in the query.
    * @returns {Promise<PartialRow<Config>[]>} Array of strongly-typed records.
+   * @since — v1.0.0
    */
   async getAmount(count, filterId = null, selectValue = '*') {
     if (typeof count !== 'number')
@@ -1995,6 +2029,7 @@ class PuddySqlQuery {
    * @param {string|number|null} [filterId=null] - Optional ID to filter by.
    * @param {SelectQuery<Config>} [selectValue='*'] - Defines which columns or expressions should be selected in the query.
    * @returns {Promise<PartialRow<Config>[]>} Array of strongly-typed records.
+   * @since — v1.0.0
    */
   async getAll(filterId = null, selectValue = '*') {
     if (filterId !== null && typeof filterId !== 'string' && typeof filterId !== 'number')
@@ -2020,6 +2055,7 @@ class PuddySqlQuery {
    * @param {number} page - The current page number (starting from 1).
    * @param {string} queryName - The query name to insert into the sql debug.
    * @returns {Promise<PaginationResult<PartialRow<Config>>>} A promise that resolves to the pagination results.
+   * @since — v1.0.0
    */
   async execPagination(query, params, perPage, page, queryName = '') {
     if (typeof query !== 'string')
@@ -2090,6 +2126,7 @@ class PuddySqlQuery {
    * });
    * // clause: "(status = $1) OR (role = $2)"
    * // pCache.values: ['active', 'admin']
+   * @since — v1.0.0
    */
   _parseWhere(pCache = { index: 1, values: [] }, group = {}) {
     if (!isJsonObject(pCache) || !isJsonObject(group)) return '';
@@ -2178,6 +2215,7 @@ class PuddySqlQuery {
    * and `this.#settings.joinCompare` to be the ON condition.
    *
    * @returns {string} The default LEFT JOIN SQL snippet, or an empty string if no join is configured.
+   * @since — v1.0.0
    */
   _insertJoin() {
     return typeof this.#settings.join === 'string'
@@ -2268,6 +2306,7 @@ class PuddySqlQuery {
    *
    * @param {JoinObj|JoinObj[]|string|null} [join] - The join configuration(s).
    * @returns {string} One or more JOIN SQL snippets.
+   * @since — v1.0.0
    */
   _parseJoin(join) {
     /**
@@ -2315,6 +2354,7 @@ class PuddySqlQuery {
    * @param {string} [searchData.order] - SQL ORDER BY clause. Defaults to configured order.
    * @param {string|JoinObj|JoinObj[]} [searchData.join] - JOIN definitions with table, compare, and optional type.
    * @returns {{ query: string; values: any[] | undefined; perPage: number; selectValue: SelectQuery<Config>; }} The generated SQL query and its associated parameters.
+   * @since — v1.0.0
    */
   _findQuery(searchData = {}) {
     // --- Validate searchData types ---
@@ -2435,6 +2475,7 @@ class PuddySqlQuery {
    * @param {string} [searchData.order] - SQL ORDER BY clause. Defaults to configured order.
    * @param {string|JoinObj|JoinObj[]} [searchData.join] - JOIN definitions with table, compare, and optional type.
    * @returns {Promise<FindResult<PartialRow<Config>> | null>} The search results including pagination metadata.
+   * @since — v1.0.0
    */
   async find(searchData = {}) {
     const { query, values, perPage, selectValue } = this._findQuery(searchData);
@@ -2508,6 +2549,7 @@ class PuddySqlQuery {
    *   ],
    *   order: 'created_at DESC'
    * });
+   * @since — v1.0.0
    */
   _searchQuery(searchData = {}) {
     if (!isJsonObject(searchData)) throw new TypeError(`'searchData' must be a object`);
@@ -2635,6 +2677,7 @@ class PuddySqlQuery {
    * Search matching rows. A positive perPage wraps the rows in a pagination result.
    * @param {SearchOptions<Config>} [searchData={}] - Filters, selection and pagination.
    * @returns {Promise<object[] | PaginationResult<object>>}
+   * @since — v1.0.0
    */
   async search(searchData = {}) {
     const { query, values, perPage, page } = this._searchQuery(searchData);

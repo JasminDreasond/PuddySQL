@@ -1,6 +1,7 @@
 /**
  * List of event names used by PuddySql in the EventEmitter.
  * Each key maps to its string identifier.
+ * @since — v1.0.0
  */
 class PuddySqlEvents {
   /**
@@ -30,6 +31,7 @@ class PuddySqlEvents {
    * Retrieves a list of all event name strings defined in this class.
    *
    * @returns {string[]} An array containing all defined event name strings.
+   * @since — v1.0.0
    */
   static get all() {
     const items = [];
@@ -48,6 +50,7 @@ class PuddySqlEvents {
    *
    * @param {string} event The event name to be validated.
    * @returns {boolean} True if the event name is valid, false otherwise.
+   * @since — v1.0.0
    */
   static isValid(event) {
     return this.all.includes(event);

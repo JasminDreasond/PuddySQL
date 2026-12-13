@@ -169,6 +169,9 @@
   "scripts": {
     "sync-exports": "tiny-sync-exports",
     "check:sync-exports": "tiny-sync-exports --check",
+    "check-since": "tiny-check-since --src src --members",
+    "check-since:fix": "tiny-check-since --src src --members --fix",
+    "remove-since": "tiny-remove-since --src src",
     "test": "npm run check:sync-exports && npm run test:types && npm run test:mjs && npm run test:cjs && npm run test:js",
     "test:js": "node -r @babel/register test/index.js",
     "test:mjs": "node test/index.mjs",

@@ -1,6 +1,9 @@
 /** @typedef {import('./SqliteTypes.mjs').WasmOptions} WasmOptions */
 
-/** @param {WasmOptions} [options] */
+/**
+ * @param {WasmOptions} [options]
+ * @since — v1.0.0
+ */
 export async function openWasm({ filename = ':memory:', flags, opfs = false } = {}) {
   if (typeof opfs !== 'boolean') throw new TypeError('opfs must be a boolean.');
   if (typeof filename !== 'string' || !filename || (opfs && !/^\/[^/]/.test(filename)))
@@ -15,7 +18,10 @@ export async function openWasm({ filename = ':memory:', flags, opfs = false } = 
   return new Database(filename, flags);
 }
 
-/** @param {import('./SqliteTypes.mjs').WasmDb} db */
+/**
+ * @param {import('./SqliteTypes.mjs').WasmDb} db
+ * @since — v1.0.0
+ */
 export function wasmQueries(db) {
   return {
     /** @param {string} sql @param {any[]} params */

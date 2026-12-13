@@ -36,3 +36,12 @@ the call from the public entry point to the relevant module in `src/`.
    in `package.json` and Rollup, and review generated declarations. The build
    combines `docs/usage.md` with the export map in `dist/AGENTS.md`.
    Inspect `npm pack --dry-run` for the guides and all exported files.
+
+## Maintaining JSDoc versions
+
+Run `npm run check-since` to find missing `@since` tags, including class members.
+Preview inferred versions with `npm run check-since:fix -- --dry-run` and review
+them before running `npm run check-since:fix`. Preview removal with
+`npm run remove-since -- --dry-run`. Running `npm run remove-since` removes
+tags throughout `src/`, including generated files in `src/tiny-modules/`.
+Run `npm run build:essentials` to regenerate those files.

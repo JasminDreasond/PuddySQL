@@ -25,6 +25,7 @@ import PuddySqlMigrator from './PuddySqlMigrator.mjs';
 /**
  * PuddySql is a wrapper for basic SQL operations on a local storage abstraction.
  * It supports inserting, updating, deleting, querying and joining JSON-based structured data.
+ * @since — v1.0.0
  */
 class PuddySqlInstance extends PuddySqlEngine {
   /** @param {string} [migratorTableName='puddy_migrations'] */
@@ -47,6 +48,7 @@ class PuddySqlInstance extends PuddySqlEngine {
   /**
    * Getter to access the migration system.
    * @returns {PuddySqlMigrator<this>} The migrator instance.
+   * @since — v1.0.0
    */
   get migrator() {
     return this.#migrator;
@@ -60,6 +62,7 @@ class PuddySqlInstance extends PuddySqlEngine {
    *
    * @param {number} targetVersion - The final version the database should reach.
    * @returns {Promise<void>} A promise that resolves when the migration is complete.
+   * @since — v1.0.0
    */
   async startMigration(targetVersion) {
     return await this.#migrator.start(targetVersion);
@@ -69,6 +72,7 @@ class PuddySqlInstance extends PuddySqlEngine {
    * Enables or disables console color output for debug messages.
    *
    * @param {boolean} state - Set to `true` to enable colors, or `false` to disable.
+   * @since — v1.0.0
    */
   setConsoleColors(state) {
     if (typeof state !== 'boolean') throw new TypeError('state must be a boolean');
@@ -79,6 +83,7 @@ class PuddySqlInstance extends PuddySqlEngine {
    * Returns whether console color output is currently enabled.
    *
    * @returns {boolean}
+   * @since — v1.0.0
    */
   getConsoleColors() {
     return this.#consoleColors === true;
@@ -90,6 +95,7 @@ class PuddySqlInstance extends PuddySqlEngine {
    *
    * @param {string} value - Raw SQL query string.
    * @returns {string} Colorized and formatted SQL string for terminal.
+   * @since — v1.0.0
    */
   #debugSql(value) {
     if (typeof value !== 'string' || value.trim() === '')
@@ -169,6 +175,7 @@ class PuddySqlInstance extends PuddySqlEngine {
    *
    * @param {string} value - The raw SQL query string to be formatted.
    * @returns {string} Formatted and colorized SQL for terminal display.
+   * @since — v1.0.0
    */
   debugSql(value) {
     return this.#debugSql(value);
@@ -185,6 +192,7 @@ class PuddySqlInstance extends PuddySqlEngine {
    *
    * Example output:
    * [SQL][123] [DEBUG] [MyDebug] [OK]
+   * @since — v1.0.0
    */
   #debugConsoleText(id, debugName = '', status = '') {
     if (typeof id !== 'string' && typeof id !== 'number')
@@ -216,6 +224,7 @@ class PuddySqlInstance extends PuddySqlEngine {
    * @param {string} [debugName] - Optional label or context name for the debug log.
    * @param {string} [status] - Optional status message (e.g., 'OK', 'ERROR', 'LOADING').
    * @returns {string} - ANSI-colored debug string for console output.
+   * @since — v1.0.0
    */
   debugConsoleText(id, debugName, status) {
     return this.#debugConsoleText(id, debugName, status);
@@ -227,6 +236,7 @@ class PuddySqlInstance extends PuddySqlEngine {
    * When debug mode is enabled, SQL queries and additional debug info will be logged to the console.
    *
    * @param {boolean} isDebug - If true, debug mode is enabled; otherwise, it's disabled.
+   * @since — v1.0.0
    */
   setIsDebug(isDebug) {
     if (typeof isDebug !== 'boolean') throw new TypeError('isDebug must be a boolean');
@@ -237,6 +247,7 @@ class PuddySqlInstance extends PuddySqlEngine {
    * Checks whether debug mode is currently enabled.
    *
    * @returns {boolean} True if debug mode is enabled; otherwise, false.
+   * @since — v1.0.0
    */
   isDebug() {
     return this.#debug;
@@ -258,6 +269,7 @@ class PuddySqlInstance extends PuddySqlEngine {
    * @param {Config} tableData - An array of columns and their definitions to create the table. Each column is defined by an array, which can include column name, type, and additional settings.
    * @returns {Promise<PuddySqlQuery<Config>>} Resolves to the `PuddySqlQuery` instance associated with the created or existing table.
    * @throws {Error} If the table has already been initialized.
+   * @since — v1.0.0
    */
   async initTable(settings, tableData) {
     if (!isJsonObject(settings)) throw new TypeError('settings must be a plain object');
@@ -280,6 +292,7 @@ class PuddySqlInstance extends PuddySqlEngine {
    *
    * @param {string} tableName - The name of the table to retrieve.
    * @returns {PuddySqlQuery<SqlTableConfig>} The `PuddySqlQuery` instance associated with the table, or throws if the table does not exist.
+   * @since — v1.0.0
    */
   getTable(tableName) {
     if (typeof tableName !== 'string' || tableName.trim() === '')
@@ -297,6 +310,7 @@ class PuddySqlInstance extends PuddySqlEngine {
    *
    * @param {string} tableName - The name of the table to check.
    * @returns {boolean} `true` if the table exists, `false` if it does not.
+   * @since — v1.0.0
    */
   hasTable(tableName) {
     if (typeof tableName !== 'string' || tableName.trim() === '')
@@ -312,6 +326,7 @@ class PuddySqlInstance extends PuddySqlEngine {
    * or `false` if the table does not exist.
    *
    * @param {string} tableName - The name of the table to remove.
+   * @since — v1.0.0
    */
   removeTable(tableName) {
     if (typeof tableName !== 'string' || tableName.trim() === '')
@@ -329,6 +344,7 @@ class PuddySqlInstance extends PuddySqlEngine {
    * the table from the internal `#tables` object.
    *
    * @param {string} tableName - The name of the table to drop.
+   * @since — v1.0.0
    */
   async dropTable(tableName) {
     if (typeof tableName !== 'string' || tableName.trim() === '')
@@ -346,6 +362,7 @@ class PuddySqlInstance extends PuddySqlEngine {
    * which can be useful for advanced queries or database-specific operations not covered by this wrapper.
    *
    * @returns {SqliteDb|PgPool|WasmDb|WasmWorkerProxy} The internal database instance, or `null` if not initialized.
+   * @since — v1.0.0
    */
   getDb() {
     if (!this.#db) throw new Error('Database instance is not initialized');
@@ -361,6 +378,7 @@ class PuddySqlInstance extends PuddySqlEngine {
    *
    * @function
    * @returns {Promise<boolean>} A promise that resolves to `true` if the database is open, `false` otherwise.
+   * @since — v1.0.0
    */
   async isDbOpen() {
     try {
@@ -381,6 +399,7 @@ class PuddySqlInstance extends PuddySqlEngine {
    * @param {string} [filePath=':memory:'] - Path to the SQLite3 database file. Defaults to in-memory.
    * @returns {Promise<void>} Resolves when the database is ready and the engine is set.
    * @throws {Error} If a SQL engine has already been initialized for this instance.
+   * @since — v1.0.0
    */
   async initSqlite3(filePath = ':memory:') {
     if (this.isSqlEngineEmpty()) {
@@ -406,6 +425,7 @@ class PuddySqlInstance extends PuddySqlEngine {
    *
    * @param {SqliteDb} db - A SQLite3 database wrapper that exposes `all`, `get`, and `run` methods returning Promises.
    * @throws {Error} If a SQL engine has already been set for this instance.
+   * @since — v1.0.0
    */
   setSqlite3(db) {
     const { Database } = sqlite.require();
@@ -420,6 +440,7 @@ class PuddySqlInstance extends PuddySqlEngine {
    * @param {string} [options.flags] SQLite OO1 open flags, e.g. "c" or "r".
    * @param {boolean} [options.opfs=false] Require persistent OPFS storage.
    * @returns {Promise<void>}
+   * @since — v1.0.0
    */
   async initSqliteWasm(options = {}) {
     if (!this.isSqlEngineEmpty())
@@ -438,6 +459,7 @@ class PuddySqlInstance extends PuddySqlEngine {
    * A custom workerUrl must load the puddysql/Worker entry. Relative paths resolve against the page.
    * workerOptions overrides the module worker defaults. Classic workers need a compatible custom script.
    * @param {WasmOptions & { workerUrl?: string | URL, workerOptions?: import('./SqliteTypes.mjs').BrowserWorkerOptions }} [options]
+   * @since — v1.0.0
    */
   async initSqliteWasmWorker({ workerUrl, workerOptions, ...options } = {}) {
     if (!this.isSqlEngineEmpty())
@@ -457,6 +479,7 @@ class PuddySqlInstance extends PuddySqlEngine {
    * destroy() closes its database and terminates the worker.
    * @param {import('./SqliteTypes.mjs').BrowserWorker} worker
    * @param {WasmOptions} [options]
+   * @since — v1.0.0
    */
   async setSqliteWasmWorker(worker, options = {}) {
     if (!this.isSqlEngineEmpty())
@@ -474,6 +497,7 @@ class PuddySqlInstance extends PuddySqlEngine {
   /**
    * Adopt an open SQLite WASM OO1 database. destroy() closes it.
    * @param {WasmDb} db
+   * @since — v1.0.0
    */
   setSqliteWasm(db) {
     if (!db?.isOpen?.() || typeof db.selectObjects !== 'function')
@@ -484,6 +508,7 @@ class PuddySqlInstance extends PuddySqlEngine {
   /**
    * @param {SqliteDb|WasmDb|WasmWorkerProxy} connection
    * @param {{all: (sql: string, params: any[]) => Promise<any[]>, get: (sql: string, params: any[]) => Promise<any>, run: (sql: string, params: any[]) => Promise<any>}} db
+   * @since — v1.0.0
    */
   #configureSqlite(connection, db) {
     if (this.isSqlEngineEmpty()) {
@@ -628,6 +653,7 @@ class PuddySqlInstance extends PuddySqlEngine {
    * @param {import('pg').PoolConfig} config - PostgreSQL client configuration object.
    *                          Must be compatible with the `pg` Pool constructor.
    * @throws {Error} If a SQL engine is already initialized for this instance.
+   * @since — v1.0.0
    */
   async initPostgre(config) {
     if (this.isSqlEngineEmpty()) {
@@ -652,6 +678,7 @@ class PuddySqlInstance extends PuddySqlEngine {
    *
    * @param {PgPool} db - A PostgreSQL database instance that exposes `open()` and `query()` methods.
    * @throws {Error} If a SQL engine is already set for this instance.
+   * @since — v1.0.0
    */
   setPostgre(db) {
     const pg = postgres.require();
@@ -797,6 +824,7 @@ class PuddySqlInstance extends PuddySqlEngine {
    * Errors during database disconnection are caught and logged to the console.
    *
    * @returns {Promise<void>} Resolves when all cleanup operations are complete.
+   * @since — v1.0.0
    */
   async destroy() {
     this.removeAllListeners();

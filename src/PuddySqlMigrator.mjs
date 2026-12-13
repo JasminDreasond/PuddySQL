@@ -14,6 +14,7 @@ import PuddySqlEvents from './PuddySqlEvents.mjs';
 /**
  * @template {import('./PuddySqlInstance.mjs').default} Instance
  * PuddySqlMigrator manages database schema versioning and migrations.
+ * @since — v1.0.0
  */
 class PuddySqlMigrator {
   /** @type {Instance} */
@@ -38,6 +39,7 @@ class PuddySqlMigrator {
    * @param {number} version - The version number this migration belongs to.
    * @param {MigratorCallback<Instance>} callback - Async function containing the migration logic.
    * @throws {TypeError} If version is not a number or callback is not a function.
+   * @since — v1.0.0
    */
   addMigration(version, callback) {
     if (typeof version !== 'number' || Number.isNaN(version))
@@ -51,6 +53,7 @@ class PuddySqlMigrator {
   /**
    * Ensures the migration tracking table exists and has an initial version.
    * @returns {Promise<void>}
+   * @since — v1.0.0
    */
   async #ensureMigrationTable() {
     const createTableQuery = `CREATE TABLE IF NOT EXISTS ${this.#tableName} (version INTEGER PRIMARY KEY)`;
@@ -75,6 +78,7 @@ class PuddySqlMigrator {
   /**
    * Retrieves the current version from the database.
    * @returns {Promise<number>}
+   * @since — v1.0.0
    */
   async #getCurrentVersion() {
     const query = `SELECT version FROM ${this.#tableName}`;
@@ -86,6 +90,7 @@ class PuddySqlMigrator {
    * Updates the version in the database.
    * @param {number} version
    * @returns {Promise<void>}
+   * @since — v1.0.0
    */
   async #setVersion(version) {
     const query = `UPDATE ${this.#tableName} SET version = $1`;
@@ -98,6 +103,7 @@ class PuddySqlMigrator {
    * @param {number} targetVersion - The version the database should reach.
    * @returns {Promise<void>} Resolves when all migrations are completed.
    * @throws {Error} If a migration fails.
+   * @since — v1.0.0
    */
   async start(targetVersion) {
     await this.#ensureMigrationTable();

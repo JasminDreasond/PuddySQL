@@ -64,6 +64,7 @@ import { isJsonObject } from './tiny-modules/basics/objChecker.mjs';
  * 💖 Special Thanks 💖
  * Deep gratitude to the Derpibooru project for the inspiration, structure, and creativity
  * that influenced this tool. A tiny heartfelt thank you to **Nighty**. :3
+ * @since — v1.0.0
  */
 class PuddySqlTags {
   /**
@@ -128,6 +129,7 @@ class PuddySqlTags {
    * @param {string} valueKey - The key for the value associated with the tag input.
    * @throws {Error} Throws an error if `list` or `valueKey` are not strings,
    * or if the `list` name is "include" or "column".
+   * @since — v1.0.0
    */
   addTagInput(key, list, valueKey) {
     // Validation to ensure 'list' and 'valueKey' are strings
@@ -155,6 +157,7 @@ class PuddySqlTags {
    * @param {string} key - The tag key to check.
    * @returns {boolean} `true` if the key exists in `#tagInputs`, otherwise `false`.
    * @throws {TypeError} If `key` is not a string.
+   * @since — v1.0.0
    */
   hasTagInput(key) {
     if (typeof key !== 'string') throw new TypeError('key must be a string');
@@ -171,6 +174,7 @@ class PuddySqlTags {
    * @param {string} key - The key of the tag input to remove.
    * @throws {Error} If the specified key does not exist in `#tagInputs`.
    * @throws {TypeError} If `key` is not a string.
+   * @since — v1.0.0
    */
   removeTagInput(key) {
     // Check if the key exists in the #tagInputs object
@@ -189,6 +193,7 @@ class PuddySqlTags {
    * @returns {TagInput} The title of the first item.
    * @throws {TypeError} If `key` is not a string.
    * @throws {Error} If the key does not exist or has no valid title.
+   * @since — v1.0.0
    */
   getTagInput(key) {
     if (typeof key !== 'string') throw new TypeError('Tag input key must be a string');
@@ -200,6 +205,7 @@ class PuddySqlTags {
    * Gets an array of all tag input titles.
    *
    * @returns {TagInput[]} An array containing the tag inputs.
+   * @since — v1.0.0
    */
   getAllTagInput() {
     return Object.entries(this.#tagInputs).map(([key, entry]) => ({ ...entry }));
@@ -211,6 +217,7 @@ class PuddySqlTags {
    * If value is not a boolean, resets `noRepeat` to null.
    *
    * @param {boolean} value - True to allow repeated tags, false to prevent them.
+   * @since — v1.0.0
    */
   setCanRepeat(value) {
     if (typeof value !== 'boolean') throw new TypeError('value must be a boolean');
@@ -223,6 +230,7 @@ class PuddySqlTags {
    *
    * @param {'wildcardA'|'wildcardB'} where - Which wildcard to set.
    * @param {string|null} value - The wildcard symbol (e.g. '*', '%').
+   * @since — v1.0.0
    */
   setWildcard(where, value) {
     if (where !== 'wildcardA' && where !== 'wildcardB')
@@ -239,6 +247,7 @@ class PuddySqlTags {
    * @param {Object} config - The special query object to be added.
    * @param {string} config.title - The unique title identifier of the special query.
    * @param {(value: string) => string} [config.parser] The special query function to convert the final value.
+   * @since — v1.0.0
    */
   addSpecialQuery(config) {
     if (!isJsonObject(config) || typeof config.title !== 'string')
@@ -252,6 +261,7 @@ class PuddySqlTags {
    * @param {string} title - The title of the special query to check.
    * @returns {boolean} `true` if a special query with the title exists, otherwise `false`.
    * @throws {TypeError} If `title` is not a string.
+   * @since — v1.0.0
    */
   hasSpecialQuery(title) {
     if (typeof title !== 'string') throw new TypeError('title must be a string');
@@ -267,6 +277,7 @@ class PuddySqlTags {
    * @param {string} title - The title of the special query to remove.
    * @throws {TypeError} If `title` is not a string.
    * @throws {Error} If no special query with the given title exists.
+   * @since — v1.0.0
    */
   removeSpecialQuery(title) {
     if (typeof title !== 'string') throw new TypeError('title must be a string');
@@ -288,6 +299,7 @@ class PuddySqlTags {
    * @returns {(function(string): string) | null} The function of the found special query.
    * @throws {TypeError} If `title` is not a string.
    * @throws {Error} If no special query with the given title exists.
+   * @since — v1.0.0
    */
   getSpecialQuery(title) {
     if (typeof title !== 'string') throw new TypeError('title must be a string');
@@ -303,6 +315,7 @@ class PuddySqlTags {
    * in the internal `#specialQueries` array.
    *
    * @returns {string[]} An array of all special query titles.
+   * @since — v1.0.0
    */
   getAllSpecialQuery() {
     return this.#specialQueries.map((item) => item.title);
@@ -312,6 +325,7 @@ class PuddySqlTags {
    * Sets the name of the default SQL column used when building tag-based conditions.
    *
    * @param {string} value - Column name to be used as default (e.g. 'tags').
+   * @since — v1.0.0
    */
   setColumnName(value) {
     if (typeof value !== 'string') throw new TypeError('value must be a string');
@@ -322,6 +336,7 @@ class PuddySqlTags {
    * Gets the current default SQL column name used for tag conditions.
    *
    * @returns {string} The name of the default column.
+   * @since — v1.0.0
    */
   getColumnName() {
     return this.#defaultColumn;
@@ -332,6 +347,7 @@ class PuddySqlTags {
    * Used to avoid overloading the engine with too many conditions.
    *
    * @param {number} value - Maximum number of items to parse (use -1 for no limit).
+   * @since — v1.0.0
    */
   setParseLimit(value) {
     if (typeof value !== 'number') throw new TypeError('value must be a number');
@@ -342,6 +358,7 @@ class PuddySqlTags {
    * Gets the current limit on how many tags are parsed from a search string.
    *
    * @returns {number} The current parse limit.
+   * @since — v1.0.0
    */
   getParseLimit() {
     return this.#parseLimit;
@@ -352,6 +369,7 @@ class PuddySqlTags {
    * This affects how JSON-based columns are traversed.
    *
    * @param {boolean} value - Whether to use `json_each()` in tag conditions.
+   * @since — v1.0.0
    */
   setUseJsonEach(value) {
     if (typeof value !== 'boolean') throw new TypeError('value must be a boolean');
@@ -362,6 +380,7 @@ class PuddySqlTags {
    * Sets the external table name name used in `EXISTS` subqueries, typically referencing `value`.
    *
    * @param {string} value - The alias to use in SQL subqueries (e.g. 'value').
+   * @since — v1.0.0
    */
   setTableName(value) {
     if (typeof value !== 'string') throw new TypeError('value must be a string');
@@ -373,6 +392,7 @@ class PuddySqlTags {
    * This is used for custom SQL generation.
    *
    * @param {string} value - The SQL snippet (e.g. "json_each(tags)").
+   * @since — v1.0.0
    */
   setJsonEach(value) {
     if (value !== null && typeof value !== 'string') throw new TypeError('value must be a string');
@@ -386,6 +406,7 @@ class PuddySqlTags {
    *
    * @param {boolean} value - Must be a boolean true/false.
    * @throws {TypeError} If the value is not a boolean.
+   * @since — v1.0.0
    */
   setIsPgMode(value) {
     if (typeof value !== 'boolean') {
@@ -398,6 +419,7 @@ class PuddySqlTags {
    * Gets whether the engine is currently in PostgreSQL mode.
    *
    * @returns {boolean}
+   * @since — v1.0.0
    */
   getIsPgMode() {
     return this.#isPgMode;
@@ -417,6 +439,7 @@ class PuddySqlTags {
    * @param {TagCriteria} [group={}] - Tag group definition to build the clause from.
    *
    * @returns {string} The generated SQL condition string (e.g., `(EXISTS (...)) AND (NOT EXISTS (...))`).
+   * @since — v1.0.0
    */
   _parseWhere(group = {}, pCache = { index: 1, values: [] }) {
     if (!isJsonObject(pCache))
@@ -549,6 +572,7 @@ class PuddySqlTags {
    * @param {TagCriteria} [group={}] - Tag group definition
    * @param {Pcache} [pCache={ index: 1, values: [] }] - Placeholder cache object
    * @returns {string} SQL WHERE clause string
+   * @since — v1.0.0
    */
   _parseWhereFlat(group = {}, pCache = { index: 1, values: [] }) {
     if (group?.itemIdColumn !== undefined) return this._parseWhere(group, pCache);
@@ -636,6 +660,7 @@ class PuddySqlTags {
    *   - `specials`: An array of extracted special queries `{ key, value }`.
    *   - one property for each defined group in `#tagInputs`, each holding an array of objects with extracted values.
    *     Example: `{ boosts: [{ term: "pony", boost: 2 }], specials: [...] }`
+   * @since — v1.0.0
    */
   #extractSpecialsFromChunks(chunks) {
     /** @type {SpecialFromChunks[]} */
@@ -762,6 +787,7 @@ class PuddySqlTags {
    *   specials: [{ key: 'source', value: 'ponybooru' }]
    * }
    * ```
+   * @since — v1.0.0
    */
   parseString(input, strictMode = false, strictConfig = {}) {
     if (typeof input !== 'string') {
@@ -915,6 +941,7 @@ class PuddySqlTags {
    * @example
    * safeParseString("applejack, -source, rarity || twilight")
    * // → equivalent to: parseString("applejack AND !source AND rarity OR twilight")
+   * @since — v1.0.0
    */
   safeParseString(input, strictMode = false, strictConfig = {}) {
     return this.parseString(
